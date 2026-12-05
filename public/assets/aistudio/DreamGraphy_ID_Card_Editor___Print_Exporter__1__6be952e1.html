@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <!-- Responsive viewport settings for mobile, tablet, and desktop -->
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DreamGraphy ID Card Editor &amp; Print Exporter</title>
+
+  <!-- Tailwind CSS for responsive layout & clean structure -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter, Cinzel, Great Vibes, Hind Siliguri, Montserrat -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Great+Vibes&family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- html2canvas for high-resolution capture & jsPDF for CR80 print-ready PDF export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <style>
+    /* Base typography & dark studio background */
+    body {
+      font-family: 'Inter', 'Montserrat', 'Hind Siliguri', sans-serif;
+      background-color: #09090b;
+      color: #f8fafc;
+      overflow-x: hidden;
+    }
+
+    /* CR80 Vertical ID Card (320px x 508px on screen, exported at 2.125" x 3.375") */
+    .id-card {
+      width: 320px;
+      height: 508px;
+      background: radial-gradient(circle at 50% 28%, #211b10 0%, #0b0b0c 72%, #050506 100%);
+      border-radius: 16px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 16px 38px rgba(0, 0, 0, 0.88), 0 0 0 2px #f5c953;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    /* Metallic Gold Inner Frame */
+    .gold-inner-border {
+      position: absolute;
+      inset: 7px;
+      border: 1.5px solid rgba(255, 234, 138, 0.8);
+      border-radius: 11px;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .gold-inner-border::after {
+      content: "";
+      position: absolute;
+      inset: 3px;
+      border: 0.5px solid rgba(245, 201, 83, 0.42);
+      border-radius: 8px;
+    }
+
+    /* Lanyard-inspired high-gloss metallic gold foil waves */
+    .top-wave-svg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 155px;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .bottom-wave-svg {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 75px;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    /* Clean Brand Header */
+    .brand-header {
+      position: relative;
+      z-index: 6;
+      text-align: center;
+      padding-top: 20px;
+      padding-left: 12px;
+      padding-right: 12px;
+    }
+
+    .brand-title-row {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+    }
+
+    .brand-camera-icon {
+      width: 24px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-family: 'Cinzel', 'Montserrat', serif;
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      background: linear-gradient(180deg, #fff6c2 0%, #f5c953 48%, #b57e10 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.85));
+      line-height: 1.1;
+      outline: none;
+    }
+
+    .brand-tagline {
+      font-family: 'Great Vibes', cursive;
+      font-size: 16.5px;
+      color: #ffe48a;
+      letter-spacing: 0.4px;
+      margin-top: 1px;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+      outline: none;
+    }
+
+    /* Subtle realistic DSLR camera illustration on right side without overlapping text or photo */
+    .realistic-camera-bg {
+      position: absolute;
+      right: -24px;
+      top: 152px;
+      width: 132px;
+      height: 120px;
+      z-index: 2;
+      pointer-events: none;
+      opacity: 0.78;
+    }
+
+    /* Employee Photo Frame */
+    .photo-section {
+      position: relative;
+      z-index: 6;
+      display: flex;
+      justify-content: center;
+      margin-top: 6px;
+    }
+
+    .photo-frame {
+      width: 122px;
+      height: 134px;
+      border-radius: 10px;
+      padding: 3px;
+      background: linear-gradient(135deg, #fff6c2 0%, #f5c953 50%, #8c620a 100%);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.85), 0 0 12px rgba(245, 201, 83, 0.3);
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.15s ease;
+    }
+
+    .photo-frame:hover {
+      transform: scale(1.02);
+    }
+
+    .photo-inner {
+      width: 100%;
+      height: 100%;
+      background: #141414;
+      border-radius: 7px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .photo-inner img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+    }
+
+    .photo-placeholder-text {
+      text-align: center;
+      color: #ffe48a;
+      padding: 8px;
+    }
+
+    .photo-placeholder-text span {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+
+    .photo-placeholder-text small {
+      display: block;
+      font-size: 9px;
+      color: #cbd5e1;
+      margin-top: 4px;
+    }
+
+    /* Name & Gold Ribbon Role */
+    .name-role-section {
+      position: relative;
+      z-index: 6;
+      text-align: center;
+      margin-top: 7px;
+      padding: 0 16px;
+    }
+
+    .employee-name {
+      font-size: 16px;
+      font-weight: 700;
+      color: #ffffff;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      margin-bottom: 5px;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9);
+      outline: none;
+      border-bottom: 1px dashed rgba(255, 228, 138, 0.38);
+      display: inline-block;
+      padding: 0 6px;
+      border-radius: 3px;
+    }
+
+    .role-ribbon {
+      background: linear-gradient(90deg, #aa7c11 0%, #fff2ad 30%, #f5c953 50%, #fff2ad 70%, #aa7c11 100%);
+      color: #111111;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      padding: 5px 12px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.75);
+      outline: none;
+    }
+
+    /* Front Details Section */
+    .details-section {
+      position: relative;
+      z-index: 6;
+      padding: 6px 22px 0 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .detail-row {
+      display: flex;
+      align-items: center;
+      font-size: 11px;
+      color: #f8fafc;
+      line-height: 1.3;
+    }
+
+    .detail-icon {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #fff2ad, #b57e10);
+      color: #111111;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+      font-weight: 800;
+      margin-right: 8px;
+      flex-shrink: 0;
+    }
+
+    .detail-label {
+      font-weight: 700;
+      color: #ffe48a;
+      width: 68px;
+      flex-shrink: 0;
+    }
+
+    .detail-colon {
+      margin-right: 6px;
+      color: #ffe48a;
+      font-weight: 700;
+    }
+
+    .detail-value {
+      color: #ffffff;
+      font-weight: 500;
+      outline: none;
+      border-bottom: 1px dashed rgba(255, 255, 255, 0.25);
+      min-width: 110px;
+      padding-bottom: 1px;
+      border-radius: 2px;
+    }
+
+    [contenteditable="true"]:focus {
+      background-color: rgba(255, 228, 138, 0.14);
+      border-bottom-color: #ffe48a;
+    }
+
+    /* Bottom Script Tagline on Front Card */
+    .front-footer {
+      position: relative;
+      z-index: 6;
+      text-align: center;
+      padding-bottom: 15px;
+    }
+
+    .front-footer span {
+      font-family: 'Great Vibes', cursive;
+      font-size: 21px;
+      background: linear-gradient(180deg, #fff6c2 0%, #f5c953 55%, #b57e10 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.9));
+      outline: none;
+    }
+
+    /* Back Side Styling */
+    .back-divider {
+      position: relative;
+      z-index: 6;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 6px 26px;
+    }
+
+    .back-divider-line {
+      height: 1px;
+      flex: 1;
+      background: linear-gradient(90deg, transparent, #f5c953, transparent);
+    }
+
+    .back-divider-diamond {
+      width: 8px;
+      height: 8px;
+      background: #fff2ad;
+      transform: rotate(45deg);
+      margin: 0 8px;
+      box-shadow: 0 0 7px #f5c953;
+    }
+
+    .back-message {
+      position: relative;
+      z-index: 6;
+      text-align: center;
+      font-family: 'Hind Siliguri', sans-serif;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: #fff1b8;
+      line-height: 1.55;
+      padding: 0 24px;
+      outline: none;
+    }
+
+    .qr-section {
+      position: relative;
+      z-index: 6;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      margin: 6px 0;
+    }
+
+    .qr-frame {
+      width: 132px;
+      height: 132px;
+      border-radius: 12px;
+      padding: 4px;
+      background: linear-gradient(135deg, #fff6c2 0%, #f5c953 50%, #8c620a 100%);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.85), 0 0 15px rgba(245, 201, 83, 0.35);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    .qr-frame:hover {
+      transform: scale(1.02);
+    }
+
+    .qr-inner {
+      width: 100%;
+      height: 100%;
+      background: #ffffff;
+      border-radius: 8px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 6px;
+    }
+
+    .qr-inner img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: none;
+    }
+
+    .qr-placeholder-text {
+      color: #111111;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+    }
+
+    .qr-placeholder-text small {
+      display: block;
+      font-size: 8.8px;
+      color: #334155;
+      font-weight: 600;
+      margin-top: 4px;
+      line-height: 1.3;
+    }
+
+    .qr-caption {
+      font-size: 10px;
+      color: #ffe48a;
+      margin-top: 5px;
+      letter-spacing: 0.5px;
+      outline: none;
+      border-bottom: 1px dashed rgba(255, 228, 138, 0.35);
+      padding: 0 4px;
+    }
+
+    .back-footer {
+      position: relative;
+      z-index: 6;
+      text-align: center;
+      padding-bottom: 16px;
+    }
+
+    .back-footer .script-brand {
+      font-family: 'Great Vibes', cursive;
+      font-size: 26px;
+      background: linear-gradient(180deg, #fff6c2 0%, #f5c953 55%, #b57e10 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.9));
+      outline: none;
+    }
+
+    /* Art-Deco Corner Ornaments on Back Card */
+    .corner-ornament {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      border-color: #fff2ad;
+      border-style: solid;
+      z-index: 8;
+      pointer-events: none;
+    }
+
+    .c-tl { top: 14px; left: 14px; border-width: 2px 0 0 2px; }
+    .c-tr { top: 14px; right: 14px; border-width: 2px 2px 0 0; }
+    .c-bl { bottom: 14px; left: 14px; border-width: 0 0 2px 2px; }
+    .c-br { bottom: 14px; right: 14px; border-width: 0 2px 2px 0; }
+
+    /* Gold Action Button Style */
+    .gold-btn {
+      background: linear-gradient(135deg, #fff2ad 0%, #f5c953 50%, #b57e10 100%);
+      color: #09090b;
+      font-weight: 700;
+      box-shadow: 0 4px 14px rgba(245, 201, 83, 0.28);
+      transition: transform 0.15s ease, box-shadow 0.2s ease;
+    }
+
+    .gold-btn:hover {
+      box-shadow: 0 6px 20px rgba(245, 201, 83, 0.45);
+    }
+
+    .gold-btn:active {
+      transform: scale(0.97);
+    }
+  </style>
+</head>
+<body class="min-h-screen w-full py-6 px-4 sm:px-6 lg:px-8 flex flex-col items-center">
+
+  <!-- Top Control Panel & Clear Bengali Instructions -->
+  <header class="w-full max-w-4xl bg-zinc-900/95 border border-amber-400/50 rounded-2xl p-4 sm:p-6 mb-7 shadow-2xl">
+    <div class="text-center">
+      <p class="text-[11px] uppercase tracking-widest text-amber-300/90 font-semibold mb-1">
+        CR80 Standard (2.125&Prime; × 3.375&Prime;) • High-Resolution Export
+      </p>
+      <h1 class="text-xl sm:text-2xl font-bold text-amber-300">
+        DreamGraphy ID Card Editor &amp; Print Exporter
+      </h1>
+    </div>
+
+    <!-- Bengali Usage Instructions -->
+    <div class="mt-4 bg-zinc-950/75 border border-amber-400/25 rounded-xl p-3.5 sm:p-4 text-xs sm:text-sm text-zinc-200 leading-relaxed">
+      <p class="font-bold text-amber-300 mb-1.5">ব্যবহারের নিয়মাবলি:</p>
+      <ul class="list-disc pl-5 space-y-1 text-zinc-300">
+        <li>কার্ডের যেকোনো লেখায় (নাম, পদবি, ID NO, CONTACT, BLOOD, LOCATION বা পেছনের বার্তা ও QR ক্যাপশন) সরাসরি ট্যাপ/ক্লিক করে নিজের মতো লিখে নিন।</li>
+        <li>কর্মীর ছবি বসাতে <strong class="text-amber-200">PHOTO</strong> বক্সে বা <strong class="text-amber-200">কর্মীর ছবি বসান</strong> বাটনে চাপ দিন; পেছনে যেকোনো QR কোড (ওয়েবসাইট, পোর্টফোলিও, ফেসবুক, WhatsApp বা যেকোনো লিংকের QR) বসাতে <strong class="text-amber-200">QR CODE</strong> বক্সে বা <strong class="text-amber-200">যেকোনো QR কোড বসান</strong> বাটনে চাপ দিন।</li>
+        <li>প্রিন্ট করার জন্য <strong class="text-amber-200">CR80 PDF</strong> ডাউনলোড করুন (আলাদা সামন/পিছন অথবা দুটো একসাথে ২ পেজের PDF), অথবা প্রয়োজনে <strong class="text-amber-200">High-Res PNG (Scale 4)</strong> ডাউনলোড করুন যাতে প্রিন্টে লেখা ও ছবি ঝকঝকে ও শার্প থাকে।</li>
+      </ul>
+    </div>
+
+    <!-- Image Upload & Reset Controls -->
+    <div class="mt-4 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+      <label for="photoInput" class="cursor-pointer p-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-amber-300 border border-amber-400/60 text-xs sm:text-sm font-semibold transition">
+        📷 কর্মীর ছবি বসান
+      </label>
+      <input type="file" id="photoInput" accept="image/*" class="hidden" onchange="loadCardImage(event, 'empPhoto', 'photoPlaceholder')">
+
+      <label for="qrInput" class="cursor-pointer p-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-amber-300 border border-amber-400/60 text-xs sm:text-sm font-semibold transition">
+        ▣ যেকোনো QR কোড বসান
+      </label>
+      <input type="file" id="qrInput" accept="image/*" class="hidden" onchange="loadCardImage(event, 'qrPhoto', 'qrPlaceholder')">
+
+      <button type="button" onclick="resetDemoFields()" class="p-3 rounded-xl bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 border border-zinc-600 text-xs sm:text-sm font-medium transition cursor-pointer">
+        ↺ ডেমো তথ্য রিসেট
+      </button>
+    </div>
+
+    <!-- Print-Ready PDF Downloads (Individual Front, Individual Back, Combined Front + Back) -->
+    <div class="mt-4 pt-4 border-t border-zinc-800">
+      <p class="text-[11px] sm:text-xs text-center text-amber-200/90 font-semibold mb-2.5">
+        প্রিন্ট-রেডি CR80 PDF ডাউনলোড (2.125" × 3.375")
+      </p>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <button type="button" onclick="downloadSinglePDF('frontCard', 'DreamGraphy_Front_CR80.pdf', 'শুধু সামন সাইড PDF')" class="gold-btn p-3 rounded-xl text-xs sm:text-sm cursor-pointer text-center">
+          📄 শুধু সামন সাইড PDF
+        </button>
+        <button type="button" onclick="downloadSinglePDF('backCard', 'DreamGraphy_Back_CR80.pdf', 'শুধু পিছন সাইড PDF')" class="gold-btn p-3 rounded-xl text-xs sm:text-sm cursor-pointer text-center">
+          📄 শুধু পিছন সাইড PDF
+        </button>
+        <button type="button" onclick="downloadCombinedPDF()" class="p-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-amber-300 border border-amber-400/70 text-xs sm:text-sm font-bold transition cursor-pointer text-center">
+          📚 দুটো একসাথে PDF (Front + Back)
+        </button>
+      </div>
+    </div>
+
+    <!-- High-Resolution PNG Downloads (Scale 4: Individual Front, Individual Back, Combined Front + Back) -->
+    <div class="mt-3.5 pt-3.5 border-t border-zinc-800/80">
+      <p class="text-[11px] sm:text-xs text-center text-zinc-300 font-semibold mb-2.5">
+        হাই-রেজোলিউশন PNG ডাউনলোড (Scale 4 • Sharp Print)
+      </p>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <button type="button" onclick="downloadSinglePNG('frontCard', 'DreamGraphy_Front_HD.png', 'সামন সাইড PNG')" class="p-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-amber-200 border border-amber-400/40 text-xs sm:text-sm font-semibold transition cursor-pointer text-center">
+          🖼️ সামন সাইড PNG
+        </button>
+        <button type="button" onclick="downloadSinglePNG('backCard', 'DreamGraphy_Back_HD.png', 'পিছন সাইড PNG')" class="p-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-amber-200 border border-amber-400/40 text-xs sm:text-sm font-semibold transition cursor-pointer text-center">
+          🖼️ পিছন সাইড PNG
+        </button>
+        <button type="button" onclick="downloadCombinedPNG()" class="p-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-amber-200 border border-amber-400/40 text-xs sm:text-sm font-semibold transition cursor-pointer text-center">
+          🖼️ দুটো একসাথে PNG (Front + Back)
+        </button>
+      </div>
+    </div>
+
+    <!-- Non-blocking Status Message Box -->
+    <div id="statusBox" class="hidden mt-4 text-center text-xs sm:text-sm font-medium rounded-xl px-4 py-2.5 border"></div>
+  </header>
+
+  <!-- Main Card Editor Workspace (Front & Back Side-by-Side / Responsive) -->
+  <main class="w-full max-w-5xl">
+    <div class="flex flex-wrap items-start justify-center gap-8 sm:gap-10">
+
+      <!-- FRONT SIDE -->
+      <section class="flex flex-col items-center gap-3.5 w-full max-w-[340px]">
+        <div class="text-xs sm:text-sm font-bold tracking-wider uppercase text-amber-300">
+          সামন সাইড (Front Side)
+        </div>
+
+        <div class="id-card" id="frontCard">
+          <div class="gold-inner-border"></div>
+
+          <!-- Shared Metallic Gold Foil Gradients & Top Wave -->
+          <svg class="top-wave-svg" viewBox="0 0 320 155" preserveAspectRatio="none" role="img">
+            <title>High-Gloss Metallic Gold Top Foil Wave</title>
+            <defs>
+              <linearGradient id="goldFoilTop" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#fff6c2"/>
+                <stop offset="30%" stop-color="#f5c953"/>
+                <stop offset="65%" stop-color="#b88414"/>
+                <stop offset="100%" stop-color="#fce38a"/>
+              </linearGradient>
+              <linearGradient id="goldFoilSub" x1="100%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#fce38a" stop-opacity="0.55"/>
+                <stop offset="50%" stop-color="#9e6d0b" stop-opacity="0.35"/>
+                <stop offset="100%" stop-color="#fff3b8" stop-opacity="0.6"/>
+              </linearGradient>
+              <linearGradient id="camGold" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#fff6c2"/>
+                <stop offset="48%" stop-color="#f5c953"/>
+                <stop offset="100%" stop-color="#9c6b08"/>
+              </linearGradient>
+            </defs>
+            <path d="M0,0 L320,0 L320,95 C240,145 110,60 0,125 Z" fill="url(#goldFoilSub)"/>
+            <path d="M0,0 L320,0 L320,78 C230,130 105,42 0,108 Z" fill="url(#goldFoilTop)" opacity="0.24"/>
+            <path d="M0,108 C105,42 230,130 320,78" fill="none" stroke="url(#goldFoilTop)" stroke-width="2.5"/>
+            <path d="M0,125 C110,60 240,145 320,95" fill="none" stroke="url(#goldFoilTop)" stroke-width="1.2" opacity="0.8"/>
+          </svg>
+
+          <!-- Clean Brand Header with Well-Aligned Gold DSLR Camera Icon -->
+          <div class="brand-header">
+            <div class="brand-title-row">
+              <svg class="brand-camera-icon" viewBox="0 0 40 30" role="img">
+                <title>Gold DSLR Camera Icon</title>
+                <path d="M13,7 L15.5,3 L24.5,3 L27,7 Z" fill="url(#camGold)"/>
+                <rect x="5" y="5" width="4.5" height="2" rx="0.8" fill="url(#camGold)"/>
+                <rect x="2.5" y="7" width="35" height="20" rx="4" fill="#121214" stroke="url(#camGold)" stroke-width="1.9"/>
+                <circle cx="21" cy="17" r="6.5" fill="#09090b" stroke="url(#camGold)" stroke-width="1.9"/>
+                <circle cx="21" cy="17" r="2.8" fill="none" stroke="#fff2ad" stroke-width="1"/>
+                <path d="M18.3,14.5 A3.6,3.6 0 0,1 23,14" fill="none" stroke="#ffffff" stroke-width="1.1" stroke-linecap="round"/>
+              </svg>
+              <div class="brand-title" contenteditable="true" data-default="DreamGraphy">DreamGraphy</div>
+            </div>
+            <div class="brand-tagline" contenteditable="true" data-default="Capture your stories.">Capture your stories.</div>
+          </div>
+
+          <!-- Subtle Realistic DSLR Camera Illustration on Right Side -->
+          <svg class="realistic-camera-bg" viewBox="0 0 180 160" role="img">
+            <title>Realistic DSLR Camera Illustration</title>
+            <defs>
+              <linearGradient id="bodyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#3a3a3a"/>
+                <stop offset="50%" stop-color="#1c1c1c"/>
+                <stop offset="100%" stop-color="#090909"/>
+              </linearGradient>
+              <radialGradient id="glassGrad" cx="40%" cy="35%" r="60%">
+                <stop offset="0%" stop-color="#4dd0e1" stop-opacity="0.45"/>
+                <stop offset="35%" stop-color="#1a237e" stop-opacity="0.65"/>
+                <stop offset="70%" stop-color="#0a0a0a"/>
+                <stop offset="100%" stop-color="#000000"/>
+              </radialGradient>
+              <linearGradient id="ringGold" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#fff3b8"/>
+                <stop offset="50%" stop-color="#d4af37"/>
+                <stop offset="100%" stop-color="#7a5205"/>
+              </linearGradient>
+            </defs>
+            <path d="M56,42 L68,22 L114,22 L126,42 Z" fill="url(#bodyGrad)" stroke="#444" stroke-width="1"/>
+            <rect x="82" y="17.5" width="18" height="4.5" rx="1" fill="url(#ringGold)"/>
+            <rect x="30" y="35" width="16" height="7" rx="1.8" fill="#2b2b2b" stroke="#555" stroke-width="1"/>
+            <rect x="132" y="33" width="20" height="9" rx="2" fill="#2b2b2b" stroke="url(#ringGold)" stroke-width="1"/>
+            <rect x="18" y="42" width="144" height="88" rx="12" fill="url(#bodyGrad)" stroke="#383838" stroke-width="1.5"/>
+            <rect x="22" y="47" width="22" height="78" rx="7" fill="#121212"/>
+            <circle cx="96" cy="87" r="41" fill="#141414" stroke="#4a4a4a" stroke-width="1.8"/>
+            <circle cx="96" cy="87" r="36.5" fill="none" stroke="url(#ringGold)" stroke-width="2.2"/>
+            <circle cx="96" cy="87" r="32" fill="#0e0e0e" stroke="#333" stroke-width="3.5" stroke-dasharray="2,2"/>
+            <circle cx="96" cy="87" r="24.5" fill="url(#glassGrad)" stroke="#555" stroke-width="1.4"/>
+            <polygon points="96,70 111,78.5 111,95.5 96,104 81,95.5 81,78.5" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="1"/>
+            <ellipse cx="87" cy="77" rx="7" ry="3.5" transform="rotate(-30 87 77)" fill="rgba(255,255,255,0.35)"/>
+            <circle cx="105" cy="96" r="2.6" fill="rgba(100,220,255,0.3)"/>
+          </svg>
+
+          <!-- Clickable Employee PHOTO Frame -->
+          <div class="photo-section">
+            <div class="photo-frame" onclick="document.getElementById('photoInput').click()" title="ছবি বসাতে ট্যাপ করুন">
+              <div class="photo-inner">
+                <img id="empPhoto" alt="Employee Photo">
+                <div class="photo-placeholder-text" id="photoPlaceholder">
+                  <span>PHOTO</span>
+                  <small>ছবি বসাতে ট্যাপ করুন</small>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Editable Name & Gold Ribbon Role -->
+          <div class="name-role-section">
+            <div class="employee-name" contenteditable="true" data-default="SHAHIN ALAM">SHAHIN ALAM</div>
+            <div class="role-ribbon" contenteditable="true" data-default="CINEMATOGRAPHER">CINEMATOGRAPHER</div>
+          </div>
+
+          <!-- Editable Employee Details -->
+          <div class="details-section">
+            <div class="detail-row">
+              <span class="detail-icon">ID</span>
+              <span class="detail-label">ID NO</span>
+              <span class="detail-colon">:</span>
+              <span class="detail-value" contenteditable="true" data-default="DG-202601">DG-202601</span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-icon">☎</span>
+              <span class="detail-label">CONTACT</span>
+              <span class="detail-colon">:</span>
+              <span class="detail-value" contenteditable="true" data-default="01716-334026">01716-334026</span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-icon">🩸</span>
+              <span class="detail-label">BLOOD</span>
+              <span class="detail-colon">:</span>
+              <span class="detail-value" contenteditable="true" data-default="O+ (Positive)">O+ (Positive)</span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-icon">📍</span>
+              <span class="detail-label">LOCATION</span>
+              <span class="detail-colon">:</span>
+              <span class="detail-value" contenteditable="true" data-default="Mymensingh • Muktagacha">Mymensingh • Muktagacha</span>
+            </div>
+          </div>
+
+          <!-- Bottom Script Tagline -->
+          <div class="front-footer">
+            <span contenteditable="true" data-default="Capture Your Stories">Capture Your Stories</span>
+          </div>
+
+          <!-- Bottom Metallic Gold Foil Wave -->
+          <svg class="bottom-wave-svg" viewBox="0 0 320 75" preserveAspectRatio="none" role="img">
+            <title>High-Gloss Metallic Gold Bottom Wave</title>
+            <path d="M0,45 C100,15 210,70 320,25 L320,75 L0,75 Z" fill="url(#goldFoilSub)"/>
+            <path d="M0,55 C100,25 210,75 320,38 L320,75 L0,75 Z" fill="url(#goldFoilTop)" opacity="0.3"/>
+            <path d="M0,45 C100,15 210,70 320,25" fill="none" stroke="url(#goldFoilTop)" stroke-width="2"/>
+          </svg>
+        </div>
+
+        <!-- Quick Front Export Actions -->
+        <div class="grid grid-cols-2 gap-2 w-full">
+          <button type="button" onclick="downloadSinglePDF('frontCard', 'DreamGraphy_Front_CR80.pdf', 'শুধু সামন সাইড PDF')" class="gold-btn py-2.5 px-3 rounded-xl text-xs cursor-pointer">
+            📄 সামন সাইড PDF
+          </button>
+          <button type="button" onclick="downloadSinglePNG('frontCard', 'DreamGraphy_Front_HD.png', 'সামন সাইড PNG')" class="p-2.5 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-amber-200 border border-amber-400/50 text-xs font-semibold transition cursor-pointer">
+            🖼️ সামন সাইড PNG
+          </button>
+        </div>
+      </section>
+
+      <!-- BACK SIDE -->
+      <section class="flex flex-col items-center gap-3.5 w-full max-w-[340px]">
+        <div class="text-xs sm:text-sm font-bold tracking-wider uppercase text-amber-300">
+          পিছন সাইড (Back Side)
+        </div>
+
+        <div class="id-card" id="backCard">
+          <div class="gold-inner-border"></div>
+          <div class="corner-ornament c-tl"></div>
+          <div class="corner-ornament c-tr"></div>
+          <div class="corner-ornament c-bl"></div>
+          <div class="corner-ornament c-br"></div>
+
+          <!-- Top Metallic Gold Foil Wave -->
+          <svg class="top-wave-svg" viewBox="0 0 320 155" preserveAspectRatio="none" role="img">
+            <title>High-Gloss Metallic Gold Top Foil Wave</title>
+            <path d="M0,0 L320,0 L320,95 C240,145 110,60 0,125 Z" fill="url(#goldFoilSub)"/>
+            <path d="M0,0 L320,0 L320,78 C230,130 105,42 0,108 Z" fill="url(#goldFoilTop)" opacity="0.24"/>
+            <path d="M0,108 C105,42 230,130 320,78" fill="none" stroke="url(#goldFoilTop)" stroke-width="2.5"/>
+          </svg>
+
+          <!-- Clean Brand Header -->
+          <div class="brand-header">
+            <div class="brand-title-row">
+              <svg class="brand-camera-icon" viewBox="0 0 40 30" role="img">
+                <title>Gold DSLR Camera Icon</title>
+                <path d="M13,7 L15.5,3 L24.5,3 L27,7 Z" fill="url(#camGold)"/>
+                <rect x="5" y="5" width="4.5" height="2" rx="0.8" fill="url(#camGold)"/>
+                <rect x="2.5" y="7" width="35" height="20" rx="4" fill="#121214" stroke="url(#camGold)" stroke-width="1.9"/>
+                <circle cx="21" cy="17" r="6.5" fill="#09090b" stroke="url(#camGold)" stroke-width="1.9"/>
+                <circle cx="21" cy="17" r="2.8" fill="none" stroke="#fff2ad" stroke-width="1"/>
+                <path d="M18.3,14.5 A3.6,3.6 0 0,1 23,14" fill="none" stroke="#ffffff" stroke-width="1.1" stroke-linecap="round"/>
+              </svg>
+              <div class="brand-title" contenteditable="true" data-default="DreamGraphy">DreamGraphy</div>
+            </div>
+            <div class="brand-tagline" contenteditable="true" data-default="Capture your stories.">Capture your stories.</div>
+          </div>
+
+          <!-- Gold Diamond Divider -->
+          <div class="back-divider">
+            <div class="back-divider-line"></div>
+            <div class="back-divider-diamond"></div>
+            <div class="back-divider-line"></div>
+          </div>
+
+          <!-- Editable Bengali Promo Message -->
+          <div class="back-message" contenteditable="true" data-default="বিয়ে, জন্মদিন অথবা আউটডোর সহ&#10;সকল প্রকার ফটোগ্রাফি ও ভিডিওগ্রাফির জন্য&#10;যোগাযোগ করুন।">বিয়ে, জন্মদিন অথবা আউটডোর সহ<br>সকল প্রকার ফটোগ্রাফি ও ভিডিওগ্রাফির জন্য<br>যোগাযোগ করুন।</div>
+
+          <!-- Gold Diamond Divider -->
+          <div class="back-divider">
+            <div class="back-divider-line"></div>
+            <div class="back-divider-diamond"></div>
+            <div class="back-divider-line"></div>
+          </div>
+
+          <!-- Generic QR Code Upload Box (Not restricted to WhatsApp) -->
+          <div class="qr-section">
+            <div class="qr-frame" onclick="document.getElementById('qrInput').click()" title="যেকোনো QR কোড বসাতে ট্যাপ করুন">
+              <div class="qr-inner">
+                <img id="qrPhoto" alt="QR Code">
+                <div class="qr-placeholder-text" id="qrPlaceholder">
+                  QR CODE
+                  <small>যেকোনো QR কোড বসাতে ট্যাপ করুন</small>
+                </div>
+              </div>
+            </div>
+            <div class="qr-caption" contenteditable="true" data-default="Scan QR Code">Scan QR Code</div>
+          </div>
+
+          <!-- Bottom Script Brand -->
+          <div class="back-footer">
+            <div class="script-brand" contenteditable="true" data-default="DreamGraphy">DreamGraphy</div>
+          </div>
+
+          <!-- Bottom Metallic Gold Foil Wave -->
+          <svg class="bottom-wave-svg" viewBox="0 0 320 75" preserveAspectRatio="none" role="img">
+            <title>High-Gloss Metallic Gold Bottom Wave</title>
+            <path d="M0,45 C100,15 210,70 320,25 L320,75 L0,75 Z" fill="url(#goldFoilSub)"/>
+            <path d="M0,55 C100,25 210,75 320,38 L320,75 L0,75 Z" fill="url(#goldFoilTop)" opacity="0.3"/>
+            <path d="M0,45 C100,15 210,70 320,25" fill="none" stroke="url(#goldFoilTop)" stroke-width="2"/>
+          </svg>
+        </div>
+
+        <!-- Quick Back Export Actions -->
+        <div class="grid grid-cols-2 gap-2 w-full">
+          <button type="button" onclick="downloadSinglePDF('backCard', 'DreamGraphy_Back_CR80.pdf', 'শুধু পিছন সাইড PDF')" class="gold-btn py-2.5 px-3 rounded-xl text-xs cursor-pointer">
+            📄 পিছন সাইড PDF
+          </button>
+          <button type="button" onclick="downloadSinglePNG('backCard', 'DreamGraphy_Back_HD.png', 'পিছন সাইড PNG')" class="p-2.5 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-amber-200 border border-amber-400/50 text-xs font-semibold transition cursor-pointer">
+            🖼️ পিছন সাইড PNG
+          </button>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <script>
+    // CR80 vertical card print dimensions in inches (2.125" x 3.375")
+    const CR80_WIDTH_IN = 2.125;
+    const CR80_HEIGHT_IN = 3.375;
+    // High-resolution export scale (4x on 320x508 -> 1280x2032 px for crisp printing)
+    const EXPORT_SCALE = 4;
+
+    /**
+     * Displays non-blocking status feedback inside the header banner.
+     */
+    function showStatus(msg, isError = false) {
+      const box = document.getElementById('statusBox');
+      if (!box) return;
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      box.className = isError
+        ? 'mt-4 text-center text-xs sm:text-sm font-medium rounded-xl px-4 py-2.5 border border-rose-400/60 bg-rose-500/15 text-rose-200'
+        : 'mt-4 text-center text-xs sm:text-sm font-medium rounded-xl px-4 py-2.5 border border-amber-400/60 bg-amber-500/15 text-amber-200';
+    }
+
+    /**
+     * Loads a selected image into either the employee photo frame or the generic QR code frame.
+     */
+    function loadCardImage(event, imgId, placeholderId) {
+      try {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+        if (!file.type.startsWith('image/')) {
+          showStatus('অনুগ্রহ করে একটি সঠিক ছবি নির্বাচন করুন।', true);
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          const img = document.getElementById(imgId);
+          const placeholder = document.getElementById(placeholderId);
+          if (img && e.target && e.target.result) {
+            img.src = e.target.result;
+            img.style.display = 'block';
+            if (placeholder) placeholder.style.display = 'none';
+            showStatus('ছবি কার্ডে যুক্ত হয়েছে। এখন PDF বা PNG ডাউনলোড করতে পারেন।');
+          }
+        };
+        reader.onerror = function () {
+          showStatus('ছবি লোড করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।', true);
+        };
+        reader.readAsDataURL(file);
+      } catch (err) {
+        showStatus('ছবি বসানোর সময় ত্রুটি ঘটেছে।', true);
+      }
+    }
+
+    /**
+     * Renders a card element at high scale (scale 4) while temporarily hiding dashed edit guides.
+     */
+    async function captureCardCanvas(cardId) {
+      if (typeof html2canvas !== 'function') {
+        throw new Error('html2canvas library is not loaded');
+      }
+      const cardEl = document.getElementById(cardId);
+      if (!cardEl) {
+        throw new Error('Card element not found: ' + cardId);
+      }
+
+      const editables = cardEl.querySelectorAll('[contenteditable="true"]');
+      const previousBorders = [];
+      editables.forEach((el, index) => {
+        previousBorders[index] = el.style.borderBottom;
+        el.style.borderBottom = 'none';
+      });
+
+      try {
+        return await html2canvas(cardEl, {
+          scale: EXPORT_SCALE,
+          useCORS: true,
+          allowTaint: true,
+          backgroundColor: '#050506',
+          logging: false
+        });
+      } finally {
+        editables.forEach((el, index) => {
+          el.style.borderBottom = previousBorders[index];
+        });
+      }
+    }
+
+    /**
+     * Retrieves the jsPDF constructor safely.
+     */
+    function resolveJsPDF() {
+      if (window.jspdf && typeof window.jspdf.jsPDF === 'function') {
+        return window.jspdf.jsPDF;
+      }
+      if (typeof window.jsPDF === 'function') {
+        return window.jsPDF;
+      }
+      return null;
+    }
+
+    /**
+     * Triggers a file download from a data URL.
+     */
+    function triggerDownload(dataUrl, filename) {
+      const link = document.createElement('a');
+      link.href = dataUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    /**
+     * Exports a single card side (Front or Back) as a CR80 print-ready PDF.
+     */
+    async function downloadSinglePDF(cardId, filename, label) {
+      try {
+        const JsPDF = resolveJsPDF();
+        if (!JsPDF) {
+          showStatus('PDF লাইব্রেরি লোড হয়নি। পেজ রিফ্রেশ করে চেষ্টা করুন।', true);
+          return;
+        }
+        showStatus(`${label} CR80 প্রিন্ট-রেডি PDF হিসেবে তৈরি হচ্ছে...`);
+        const canvas = await captureCardCanvas(cardId);
+        const imgData = canvas.toDataURL('image/png', 1.0);
+
+        const pdf = new JsPDF({
+          orientation: 'portrait',
+          unit: 'in',
+          format: [CR80_WIDTH_IN, CR80_HEIGHT_IN],
+          compress: false
+        });
+        pdf.addImage(imgData, 'PNG', 0, 0, CR80_WIDTH_IN, CR80_HEIGHT_IN, undefined, 'FAST');
+        pdf.save(filename);
+        showStatus(`${label} (${filename}) ডাউনলোড সম্পন্ন হয়েছে!`);
+      } catch (err) {
+        showStatus(`${label} ডাউনলোড করতে সমস্যা হয়েছে।`, true);
+      }
+    }
+
+    /**
+     * Exports both Front (Page 1) and Back (Page 2) as a single 2-page CR80 PDF.
+     */
+    async function downloadCombinedPDF() {
+      try {
+        const JsPDF = resolveJsPDF();
+        if (!JsPDF) {
+          showStatus('PDF লাইব্রেরি লোড হয়নি। পেজ রিফ্রেশ করে চেষ্টা করুন।', true);
+          return;
+        }
+        showStatus('দুটো একসাথে PDF (Front + Back) হাই-রেজোলিউশনে তৈরি হচ্ছে...');
+        const [frontCanvas, backCanvas] = await Promise.all([
+          captureCardCanvas('frontCard'),
+          captureCardCanvas('backCard')
+        ]);
+
+        const pdf = new JsPDF({
+          orientation: 'portrait',
+          unit: 'in',
+          format: [CR80_WIDTH_IN, CR80_HEIGHT_IN],
+          compress: false
+        });
+
+        pdf.addImage(frontCanvas.toDataURL('image/png', 1.0), 'PNG', 0, 0, CR80_WIDTH_IN, CR80_HEIGHT_IN, undefined, 'FAST');
+        pdf.addPage([CR80_WIDTH_IN, CR80_HEIGHT_IN], 'portrait');
+        pdf.addImage(backCanvas.toDataURL('image/png', 1.0), 'PNG', 0, 0, CR80_WIDTH_IN, CR80_HEIGHT_IN, undefined, 'FAST');
+
+        pdf.save('DreamGraphy_Front_Back_CR80.pdf');
+        showStatus('দুটো একসাথে PDF (Front + Back) ডাউনলোড সম্পন্ন হয়েছে!');
+      } catch (err) {
+        showStatus('দুটো একসাথে PDF তৈরি করতে সমস্যা হয়েছে।', true);
+      }
+    }
+
+    /**
+     * Exports a single card side as a high-resolution PNG (scale 4).
+     */
+    async function downloadSinglePNG(cardId, filename, label) {
+      try {
+        showStatus(`${label} (Scale 4) তৈরি হচ্ছে...`);
+        const canvas = await captureCardCanvas(cardId);
+        triggerDownload(canvas.toDataURL('image/png', 1.0), filename);
+        showStatus(`${label} (${filename}) ডাউনলোড সম্পন্ন হয়েছে!`);
+      } catch (err) {
+        showStatus(`${label} ডাউনলোড করতে সমস্যা হয়েছে।`, true);
+      }
+    }
+
+    /**
+     * Exports both Front and Back high-resolution PNG files sequentially.
+     */
+    async function downloadCombinedPNG() {
+      try {
+        showStatus('সামন ও পিছন সাইডের হাই-রেজোলিউশন PNG একসাথে তৈরি হচ্ছে...');
+        const [frontCanvas, backCanvas] = await Promise.all([
+          captureCardCanvas('frontCard'),
+          captureCardCanvas('backCard')
+        ]);
+        triggerDownload(frontCanvas.toDataURL('image/png', 1.0), 'DreamGraphy_Front_HD.png');
+        await new Promise(resolve => setTimeout(resolve, 350));
+        triggerDownload(backCanvas.toDataURL('image/png', 1.0), 'DreamGraphy_Back_HD.png');
+        showStatus('দুটো একসাথে PNG (Front + Back) ডাউনলোড সম্পন্ন হয়েছে!');
+      } catch (err) {
+        showStatus('দুটো একসাথে PNG ডাউনলোড করতে সমস্যা হয়েছে।', true);
+      }
+    }
+
+    /**
+     * Restores all editable text fields to their clean default demo values.
+     */
+    function resetDemoFields() {
+      try {
+        const editables = document.querySelectorAll('[contenteditable="true"][data-default]');
+        editables.forEach(el => {
+          const val = el.getAttribute('data-default') || '';
+          if (val.includes('\n')) {
+            el.innerHTML = val.replace(/\n/g, '<br>');
+          } else {
+            el.textContent = val;
+          }
+        });
+        showStatus('ডিফল্ট ডেমো তথ্য রিসেট করা হয়েছে।');
+      } catch (err) {
+        showStatus('রিসেট করতে সমস্যা হয়েছে।', true);
+      }
+    }
+  </script>
+</body>
+</html>

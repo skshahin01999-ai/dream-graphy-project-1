@@ -1,0 +1,563 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Plus Jakarta Sans', 'Hind Siliguri', sans-serif;
+    background-color: #09090b;
+    color: #f4f4f5;
+  }
+
+  .font-mono-tabular {
+    font-family: 'JetBrains Mono', monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* =========================================================================
+   DreamGraphy CR80 Vertical ID Card (320px x 508px -> 2.125" x 3.375")
+   Strictly uses HEX / RGBA colors inside .id-card so html2canvas never
+   encounters unsupported CSS color functions during high-res export.
+   ========================================================================= */
+
+.id-card {
+  width: 320px;
+  height: 508px;
+  background: radial-gradient(circle at 50% 35%, #16130b 0%, #09090a 68%, #040405 100%);
+  border-radius: 14px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.9), 0 0 0 1.5px #d4a63a;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-family: 'Plus Jakarta Sans', 'Hind Siliguri', sans-serif;
+  color: #f8fafc;
+  user-select: none;
+  padding: 12px 14px;
+  box-sizing: border-box;
+}
+
+.id-card * {
+  border-color: transparent;
+  outline-color: #f5c953;
+}
+
+.id-card.export-flat {
+  border-radius: 0px;
+  box-shadow: none;
+}
+
+/* Balanced Metallic Gold Inner Frame with zero side clipping */
+.gold-inner-border {
+  position: absolute;
+  inset: 9px;
+  border: 1px solid rgba(245, 201, 83, 0.58);
+  border-radius: 8px;
+  pointer-events: none;
+  z-index: 10;
+}
+
+/* Lanyard Punch Safe Zone Overlay (Editor guide only, hidden in export) */
+.lanyard-guide {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 44px;
+  height: 10px;
+  border-radius: 999px;
+  border: 1.5px dashed #fbbf24;
+  background: rgba(9, 9, 11, 0.82);
+  z-index: 30;
+  pointer-events: none;
+}
+
+.lanyard-guide-label {
+  position: absolute;
+  top: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fde68a;
+  background: rgba(9, 9, 11, 0.9);
+  padding: 1px 6px;
+  border-radius: 3px;
+  white-space: nowrap;
+  z-index: 30;
+  pointer-events: none;
+}
+
+.bleed-guide {
+  position: absolute;
+  inset: 14px;
+  border: 1px dashed rgba(56, 189, 248, 0.55);
+  border-radius: 6px;
+  z-index: 25;
+  pointer-events: none;
+}
+
+/* Sweeping Top-Left & Bottom-Right Metallic Gold Foil Waves */
+.top-wave-svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 185px;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.bottom-wave-svg {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 100px;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* Brand Header matching reference screenshot (Aperture emblem + DreamGraphy + flanked tagline) */
+.brand-header {
+  position: relative;
+  z-index: 6;
+  text-align: center;
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.aperture-emblem-svg {
+  width: 42px;
+  height: 34px;
+  display: block;
+  margin-bottom: 1px;
+}
+
+.brand-tagline-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 0 18px;
+  margin-top: -1px;
+}
+
+.tagline-flank-line {
+  height: 0.8px;
+  flex: 1;
+  max-width: 58px;
+  background: linear-gradient(90deg, transparent, rgba(245, 201, 83, 0.65));
+}
+
+.tagline-flank-line.right {
+  background: linear-gradient(90deg, rgba(245, 201, 83, 0.65), transparent);
+}
+
+.brand-tagline {
+  font-family: 'Great Vibes', cursive;
+  font-size: 16px;
+  color: #f5c953;
+  letter-spacing: 0.3px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  outline: none;
+  white-space: nowrap;
+}
+
+/* Photo + Realistic DSLR Camera Lens peeking behind right edge */
+.photo-stage {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 2px;
+  height: 132px;
+}
+
+.camera-peek-front {
+  position: absolute;
+  right: -6px;
+  top: -12px;
+  width: 158px;
+  height: 158px;
+  z-index: 2;
+  pointer-events: none;
+  object-fit: contain;
+}
+
+.camera-peek-back {
+  position: absolute;
+  right: -4px;
+  bottom: 52px;
+  width: 136px;
+  height: 136px;
+  z-index: 2;
+  pointer-events: none;
+  object-fit: contain;
+  opacity: 0.94;
+}
+
+.photo-frame {
+  position: relative;
+  z-index: 5;
+  width: 126px;
+  height: 126px;
+  border-radius: 9px;
+  padding: 2px;
+  background: linear-gradient(145deg, #fff6c2 0%, #f5c953 45%, #8c620a 100%);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.9), 0 0 12px rgba(245, 201, 83, 0.22);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+  margin-right: 26px;
+}
+
+.photo-frame:hover {
+  transform: scale(1.02);
+}
+
+.photo-inner {
+  width: 100%;
+  height: 100%;
+  background: #0d0d0f;
+  border-radius: 7px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.photo-placeholder-text {
+  text-align: center;
+  color: #f5c953;
+  padding: 8px;
+}
+
+.photo-placeholder-text span {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+}
+
+.photo-placeholder-text small {
+  display: block;
+  font-size: 8.5px;
+  color: #d4d4d8;
+  letter-spacing: 0.9px;
+  margin-top: 2px;
+}
+
+/* Employee Name + Gold Chevron Ribbon Banner */
+.name-role-section {
+  position: relative;
+  z-index: 6;
+  text-align: center;
+  padding: 0 6px;
+  margin-top: 2px;
+}
+
+.employee-name {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9);
+  outline: none;
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 3px;
+}
+
+.ribbon-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 24px;
+}
+
+.ribbon-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.role-ribbon-text {
+  position: relative;
+  z-index: 2;
+  color: #111111;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  outline: none;
+  padding: 0 18px;
+  white-space: nowrap;
+}
+
+/* Details Box with crisp subtle hairline framing matching reference */
+.details-box {
+  position: relative;
+  z-index: 6;
+  margin: 4px 8px 0 8px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  border-top: 0.7px solid rgba(245, 201, 83, 0.25);
+  border-bottom: 0.7px solid rgba(245, 201, 83, 0.25);
+  background: rgba(12, 12, 14, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.detail-row {
+  display: flex;
+  align-items: center;
+  font-size: 10.2px;
+  color: #f8fafc;
+  line-height: 1.25;
+}
+
+.detail-svg-icon {
+  width: 14px;
+  height: 14px;
+  margin-right: 8px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.detail-label {
+  font-weight: 600;
+  color: #e4e4e7;
+  width: 62px;
+  flex-shrink: 0;
+  letter-spacing: 0.3px;
+}
+
+.detail-colon {
+  margin-right: 6px;
+  color: #d4d4d8;
+  font-weight: 600;
+}
+
+.detail-value {
+  color: #ffffff;
+  font-weight: 500;
+  outline: none;
+  min-width: 105px;
+  padding-bottom: 1px;
+  border-radius: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.editable-hint {
+  border-bottom: 1px dashed rgba(255, 228, 138, 0.28);
+}
+
+.front-footer {
+  position: relative;
+  z-index: 6;
+  text-align: center;
+  padding-bottom: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.front-validity {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8px;
+  letter-spacing: 0.9px;
+  color: #d4d4d8;
+  opacity: 0.82;
+  margin-top: -2px;
+}
+
+/* Back Card Elements */
+.back-divider {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 2px 20px;
+}
+
+.back-divider-line {
+  height: 0.8px;
+  flex: 1;
+  background: linear-gradient(90deg, transparent, #f5c953, transparent);
+}
+
+.back-divider-diamond {
+  width: 6px;
+  height: 6px;
+  background: #fff2ad;
+  transform: rotate(45deg);
+  margin: 0 7px;
+  box-shadow: 0 0 6px #f5c953;
+}
+
+.back-message {
+  position: relative;
+  z-index: 6;
+  text-align: center;
+  font-family: 'Hind Siliguri', sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  color: #f4f4f5;
+  line-height: 1.5;
+  padding: 0 12px;
+  outline: none;
+  white-space: pre-line;
+}
+
+.qr-section {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin: 2px 0;
+}
+
+.qr-frame {
+  width: 112px;
+  height: 112px;
+  border-radius: 10px;
+  padding: 3px;
+  background: linear-gradient(135deg, #fff6c2 0%, #f5c953 50%, #8c620a 100%);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.88), 0 0 14px rgba(245, 201, 83, 0.25);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.qr-frame:hover {
+  transform: scale(1.02);
+}
+
+.qr-inner {
+  width: 100%;
+  height: 100%;
+  background: #ffffff;
+  border-radius: 7px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 4px;
+}
+
+.qr-placeholder-text {
+  color: #111111;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+}
+
+.qr-placeholder-text small {
+  display: block;
+  font-size: 8px;
+  color: #334155;
+  font-weight: 600;
+  margin-top: 3px;
+  line-height: 1.3;
+}
+
+.qr-caption {
+  font-size: 9px;
+  color: #fde68a;
+  margin-top: 3px;
+  letter-spacing: 0.5px;
+  outline: none;
+  padding: 0 4px;
+}
+
+.back-official-strip {
+  position: relative;
+  z-index: 6;
+  padding: 0 14px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.back-return-note {
+  font-size: 8px;
+  color: #d4d4d8;
+  line-height: 1.3;
+  max-width: 165px;
+  text-align: left;
+}
+
+.back-signature-box {
+  text-align: center;
+  min-width: 82px;
+}
+
+.back-signature-script {
+  font-family: 'Great Vibes', cursive;
+  font-size: 15px;
+  color: #ffe48a;
+  line-height: 1;
+}
+
+.back-signature-line {
+  height: 0.8px;
+  background: rgba(245, 201, 83, 0.72);
+  margin: 2px 0;
+}
+
+.back-signature-label {
+  font-size: 7px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: #f5c953;
+}
+
+.back-footer {
+  position: relative;
+  z-index: 6;
+  text-align: center;
+  padding-bottom: 4px;
+  display: flex;
+  justify-content: center;
+}
+
+/* Custom scrollbar for dark studio */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #09090b;
+}
+::-webkit-scrollbar-thumb {
+  background: #27272a;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3f3f46;
+}

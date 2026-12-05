@@ -1,11 +1,32 @@
-<div align="center">
+# DreamGraphy ID Card Studio
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+A CR80-standard (`2.125" × 3.375"` / `54mm × 85.6mm`) employee ID card designer, live QR generator, team roster manager, and print-ready PDF/PNG exporter built for **DreamGraphy**.
 
-  <h1>Built with AI Studio</h2>
+## Features
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+- **Exact Luxury Gold & Obsidian Card Design**: Front and Back CR80 vertical ID cards with aperture viewfinder emblem, metallic gold foil waves, photorealistic DSLR camera backdrop, chevron role ribbon, and Bengali/English service details.
+- **Direct & Inspector Editing**: Edit employee name, role/designation (with quick presets), ID number, contact, blood group, location, signature, and back message.
+- **Photo Frame Zoom & Pan**: Upload an employee portrait and adjust zoom and X/Y alignment inside the frame with pixel-identical PDF/PNG output.
+- **Auto QR Code Generator & Custom Upload**: Generate high-contrast scannable QR codes from any WhatsApp link, URL, or staff verification text, or upload an existing QR image.
+- **Print-Ready Exports**:
+  - Single Front or Back CR80 PDF (`2.125" × 3.375"`)
+  - Combined 2-Page CR80 PDF (Front + Back)
+  - A4 Print Shop Sheet PDF with precision crop marks
+  - 4× High-Resolution PNG exports (`1280 × 2032 px`)
+- **Team Roster**: Save, duplicate, and manage multiple DreamGraphy staff ID card profiles locally in the browser.
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## Getting Started
 
-</div>
+```bash
+npm install
+npm run dev
+```
+
+Open `http://localhost:3000` in your browser.
+
+## Production Build
+
+```bash
+npm run build
+npm run preview
+```
