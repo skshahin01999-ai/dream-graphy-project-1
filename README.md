@@ -30,3 +30,12 @@ Open `http://localhost:3000` in your browser.
 npm run build
 npm run preview
 ```
+
+## Deploy to Netlify
+
+This project includes `netlify.toml` and `public/_redirects` pre-configured for Netlify:
+
+- **Build command**: `npm run build`
+- **Publish directory**: `dist`
+- **Node version**: `22` (configured automatically via `netlify.toml`)
+

@@ -22,12 +22,13 @@ import {
   exportSingleCR80PDF,
   exportSinglePNG,
 } from './utils/exportCard';
+import realisticCameraImg from './assets/images/realistic_dslr_camera_1796470425165.jpg';
 import {
   renderCroppedPhotoDataUrl,
   renderFeatheredCameraDataUrl,
 } from './utils/photoCrop';
 
-const REALISTIC_CAMERA_SRC = '/src/assets/images/realistic_dslr_camera_1796470425165.jpg';
+const REALISTIC_CAMERA_SRC = realisticCameraImg;
 
 type WorkspaceView = 'studio' | 'roster' | 'guide';
 type PreviewSideFilter = 'both' | 'front' | 'back';
