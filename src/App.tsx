@@ -1,24 +1,41 @@
 import React, { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
   CheckCircle2,
   Copy,
   Download,
   FileImage,
   FileText,
+  FolderOpen,
   Layers,
+  Maximize2,
+  Minimize2,
+  Pin,
+  PinOff,
   Plus,
   Printer,
+  RotateCcw,
+  Save,
   Trash2,
   Users,
 } from 'lucide-react';
-import { CardInspector, InspectorTab, RosterEmptyHint } from './components/CardInspector';
+import {
+  EmployeeDetailsPanel,
+  PhotoControlPanel,
+  QrAndBackPanel,
+  RosterEmptyHint,
+} from './components/CardInspector';
 import { BackIdCard, FrontIdCard } from './components/IdCardPreview';
 import { CardProfile, createDefaultProfile, GuideOptions } from './types/card';
 import {
   exportA4PrintSheetPDF,
   exportCombinedCR80PDF,
   exportCombinedPNG,
+  ExportResult,
   exportSingleCR80PDF,
   exportSinglePNG,
 } from './utils/exportCard';
@@ -32,6 +49,7 @@ const REALISTIC_CAMERA_SRC = realisticCameraImg;
 
 type WorkspaceView = 'studio' | 'roster' | 'guide';
 type PreviewSideFilter = 'both' | 'front' | 'back';
+type StudioFolder = 'identity' | 'photo' | 'qr' | 'export';
 
 const DRAFT_STORAGE_KEY = 'dreamgraphy_active_draft_v2';
 const ROSTER_STORAGE_KEY = 'dreamgraphy_staff_roster_v1';
@@ -89,8 +107,11 @@ function nextStaffIdNumber(roster: CardProfile[], currentId: string): string {
 export default function App() {
   const [view, setView] = useState<WorkspaceView>('studio');
   const [sideFilter, setSideFilter] = useState<PreviewSideFilter>('both');
-  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('details');
+  const [activeFolder, setActiveFolder] = useState<StudioFolder>('identity');
   const [focusedField, setFocusedField] = useState<string | null>(null);
+  const [fitCardsToScreen, setFitCardsToScreen] = useState<boolean>(true);
+  const [pinCardsTop, setPinCardsTop] = useState<boolean>(false);
+  const [stageWidth, setStageWidth] = useState<number>(800);
 
   const [profile, setProfile] = useState<CardProfile>(loadInitialDraft);
   const [roster, setRoster] = useState<CardProfile[]>(loadInitialRoster);
@@ -104,23 +125,40 @@ export default function App() {
   const [croppedPhotoUrl, setCroppedPhotoUrl] = useState<string | null>(null);
   const [cameraAssetUrl, setCameraAssetUrl] = useState<string>(REALISTIC_CAMERA_SRC);
   const [isExporting, setIsExporting] = useState(false);
+  const [lastExport, setLastExport] = useState<ExportResult | null>(null);
   const [status, setStatus] = useState<{ text: string; isError: boolean } | null>(null);
 
+  const stageContainerRef = useRef<HTMLDivElement | null>(null);
   const frontCardRef = useRef<HTMLDivElement | null>(null);
   const backCardRef = useRef<HTMLDivElement | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const qrInputRef = useRef<HTMLInputElement | null>(null);
+  const detailsSectionRef = useRef<HTMLDivElement | null>(null);
+  const qrSectionRef = useRef<HTMLDivElement | null>(null);
+
+  // Measure preview stage width so both cards scale side-by-side cleanly on any phone/desktop
+  useEffect(() => {
+    const el = stageContainerRef.current;
+    if (!el) return;
+    const updateWidth = () => {
+      setStageWidth(el.clientWidth || 800);
+    };
+    updateWidth();
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [view]);
 
   // Persist active draft
   useEffect(() => {
     try {
       localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(profile));
     } catch {
-      // Ignore quota errors on large images
+      // Ignore quota errors
     }
   }, [profile]);
 
-  // Pre-process photorealistic DSLR camera into transparent feathered PNG for seamless export
+  // Pre-process photorealistic DSLR camera into transparent feathered PNG
   useEffect(() => {
     let active = true;
     renderFeatheredCameraDataUrl(REALISTIC_CAMERA_SRC)
@@ -211,12 +249,23 @@ export default function App() {
     }));
   };
 
+  const handleNudgePhoto = (dx: number, dy: number) => {
+    setProfile((prev) => ({
+      ...prev,
+      photoOffsetX: Math.max(-110, Math.min(110, Math.round(prev.photoOffsetX + dx))),
+      photoOffsetY: Math.max(-110, Math.min(110, Math.round(prev.photoOffsetY + dy))),
+      updatedAt: Date.now(),
+    }));
+  };
+
   const handleSelectCardField = (fieldKey: string) => {
     setFocusedField(fieldKey);
     if (fieldKey === 'qrContent') {
-      setInspectorTab('media');
+      setActiveFolder('qr');
+      qrSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     } else {
-      setInspectorTab('details');
+      setActiveFolder('identity');
+      detailsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
   };
 
@@ -245,8 +294,7 @@ export default function App() {
           photoOffsetY: 0,
           updatedAt: Date.now(),
         }));
-        setInspectorTab('media');
-        notify('কর্মীর ছবি কার্ডে যুক্ত হয়েছে। প্রয়োজনে জুম ও পজিশন ঠিক করে নিন।');
+        notify('কর্মীর ছবি যুক্ত হয়েছে। আঙুল/মাউস দিয়ে টেনে বা বাটন দিয়ে উপরে-নিচে সেট করুন।');
       } else {
         setProfile((prev) => ({
           ...prev,
@@ -254,7 +302,6 @@ export default function App() {
           qrCustomDataUrl: result,
           updatedAt: Date.now(),
         }));
-        setInspectorTab('media');
         notify('কাস্টম QR কোড কার্ডে যুক্ত হয়েছে।');
       }
     };
@@ -302,7 +349,6 @@ export default function App() {
     });
     setProfile(fresh);
     setView('studio');
-    setInspectorTab('details');
     notify(`নতুন কর্মীর কার্ড (${newIdNumber}) তৈরি করা হয়েছে। নাম ও ছবি বসিয়ে নিন।`);
   };
 
@@ -344,13 +390,25 @@ export default function App() {
     .replace(/[^a-zA-Z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '');
 
-  const runExport = async (label: string, task: () => Promise<void>) => {
+  const renderAssets = {
+    croppedPhotoUrl,
+    qrUrl: generatedQrUrl,
+    cameraAssetUrl,
+  };
+
+  const runExport = async (label: string, task: () => Promise<ExportResult>) => {
     if (isExporting) return;
     setIsExporting(true);
-    notify(`${label} তৈরি হচ্ছে, অনুগ্রহ করে অপেক্ষা করুন...`);
+    notify(`${label} (750 DPI Ultra-HD) তৈরি হচ্ছে...`);
     try {
-      await task();
-      notify(`${label} ডাউনলোড সম্পন্ন হয়েছে!`);
+      const result = await task();
+      setLastExport((prev) => {
+        if (prev?.blobUrl) {
+          URL.revokeObjectURL(prev.blobUrl);
+        }
+        return result;
+      });
+      notify(`${label} ডাউনলোড শুরু হয়েছে! (${result.filename})`);
     } catch {
       notify(`${label} তৈরি করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।`, true);
     } finally {
@@ -358,40 +416,24 @@ export default function App() {
     }
   };
 
-  const ensureBothSidesVisibleForExport = async (fn: () => Promise<void>) => {
-    const prevFilter = sideFilter;
-    if (prevFilter !== 'both') {
-      setSideFilter('both');
-      await new Promise((r) => setTimeout(r, 80));
-    }
-    try {
-      await fn();
-    } finally {
-      if (prevFilter !== 'both') {
-        setSideFilter(prevFilter);
-      }
-    }
+  const handleExportA4Sheet = () => {
+    runExport('A4 Print Shop Sheet PDF', () =>
+      exportA4PrintSheetPDF(
+        profile,
+        renderAssets,
+        `DreamGraphy_${safeSlug || 'Card'}_A4_PrintSheet.pdf`,
+        `${profile.employeeName} (${profile.idNumber})`
+      )
+    );
   };
 
-  const handleExportA4Sheet = () => {
-    if (view !== 'studio') {
-      setView('studio');
-    }
-    runExport('A4 Print Shop Sheet PDF', async () => {
-      await new Promise((r) => setTimeout(r, 80));
-      await ensureBothSidesVisibleForExport(async () => {
-        if (!frontCardRef.current || !backCardRef.current) {
-          throw new Error('Card elements missing');
-        }
-        await exportA4PrintSheetPDF(
-          frontCardRef.current,
-          backCardRef.current,
-          `DreamGraphy_${safeSlug}_A4_PrintSheet.pdf`,
-          `${profile.employeeName} (${profile.idNumber})`
-        );
-      });
-    });
-  };
+  // Compute clean scale factor for top dual-card stage
+  const rawWidth = sideFilter === 'both' ? 664 : 320;
+  const computedScale = fitCardsToScreen
+    ? Math.min(1, Math.max(0.42, (stageWidth - 8) / rawWidth))
+    : 1;
+  const scaledW = Math.round(rawWidth * computedScale);
+  const scaledH = Math.round(508 * computedScale);
 
   return (
     <div className="min-h-screen bg-[#09090b] text-zinc-100 flex flex-col">
@@ -413,19 +455,19 @@ export default function App() {
 
       {/* Strict 3-Zone Top Bar Contract */}
       <header className="sticky top-0 z-40 border-b border-zinc-800/90 bg-[#09090b]/95 backdrop-blur-md">
-        <div className="max-w-[1400px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
+        <div className="max-w-[1400px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4 sm:gap-8">
           {/* Zone 1: Brand Wordmark */}
           <button
             type="button"
             onClick={() => setView('studio')}
-            className="text-lg sm:text-xl font-bold tracking-tight text-[#f5c953] whitespace-nowrap shrink-0 cursor-pointer"
+            className="text-base sm:text-xl font-bold tracking-tight text-[#f5c953] whitespace-nowrap shrink-0 cursor-pointer"
             style={{ fontFamily: "'Cinzel', serif" }}
           >
             DreamGraphy
           </button>
 
           {/* Zone 2: Single-line Navigation Links */}
-          <nav className="flex items-center gap-5 sm:gap-7 text-xs sm:text-sm font-medium">
+          <nav className="flex items-center gap-4 sm:gap-7 text-xs sm:text-sm font-medium">
             <button
               type="button"
               onClick={() => setView('studio')}
@@ -446,7 +488,7 @@ export default function App() {
                   : 'text-zinc-400 border-transparent hover:text-zinc-100'
               }`}
             >
-              Team Roster ({roster.length})
+              Team ({roster.length})
             </button>
             <button
               type="button"
@@ -466,22 +508,30 @@ export default function App() {
             <button
               type="button"
               disabled={isExporting}
-              onClick={handleExportA4Sheet}
-              className="px-3.5 sm:px-4 py-2 rounded-xl bg-[#f5c953] hover:bg-[#fbd56d] disabled:opacity-60 text-zinc-950 text-xs sm:text-sm font-bold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              onClick={() =>
+                runExport('দুটো একসাথে PDF (Front + Back)', () =>
+                  exportCombinedCR80PDF(
+                    profile,
+                    renderAssets,
+                    `DreamGraphy_${safeSlug || 'Card'}_Front_Back_CR80.pdf`
+                  )
+                )
+              }
+              className="px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-[#f5c953] hover:bg-[#fbd56d] disabled:opacity-60 text-zinc-950 text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Printer className="w-4 h-4" />
-              <span className="hidden sm:inline">Print A4 Sheet</span>
-              <span className="sm:hidden">A4 PDF</span>
+              <Layers className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Both PDF</span>
+              <span className="sm:hidden">PDF</span>
             </button>
           </div>
         </div>
       </header>
 
-      {/* Non-blocking Status Bar */}
+      {/* Non-blocking Status Bar with Direct Download Link Fallback */}
       {status && (
-        <div className="max-w-[1400px] w-full mx-auto px-4 sm:px-6 pt-4">
+        <div className="max-w-[1400px] w-full mx-auto px-4 sm:px-6 pt-3">
           <div
-            className={`px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-medium flex items-center justify-between gap-3 ${
+            className={`px-4 py-2 rounded-xl border text-xs sm:text-sm font-medium flex flex-wrap items-center justify-between gap-2.5 ${
               status.isError
                 ? 'bg-rose-950/50 border-rose-500/40 text-rose-200'
                 : 'bg-amber-950/35 border-[#f5c953]/40 text-[#fde68a]'
@@ -491,92 +541,159 @@ export default function App() {
               <CheckCircle2 className="w-4 h-4 shrink-0" />
               {status.text}
             </span>
-            <button
-              type="button"
-              onClick={() => setStatus(null)}
-              className="text-xs opacity-75 hover:opacity-100 cursor-pointer shrink-0"
-            >
-              ✕
-            </button>
+            <div className="flex items-center gap-2.5 shrink-0">
+              {!status.isError && lastExport && (
+                <a
+                  href={lastExport.blobUrl}
+                  download={lastExport.filename}
+                  className="px-3 py-1 rounded-lg bg-[#f5c953] hover:bg-[#fbd56d] text-zinc-950 text-xs font-bold flex items-center gap-1.5 transition-colors"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  সরাসরি সেভ করুন
+                </a>
+              )}
+              <button
+                type="button"
+                onClick={() => setStatus(null)}
+                className="text-xs opacity-75 hover:opacity-100 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
           </div>
         </div>
       )}
 
-      {/* VIEW 1: CARD STUDIO */}
+      {/* VIEW 1: 3-COLUMN TEXTURED COCKPIT (Desktop) + FOLDER DRAWER WORKSPACE (Mobile/Tablet) */}
       {view === 'studio' && (
-        <main className="flex-1 max-w-[1400px] w-full mx-auto px-4 sm:px-6 py-6 flex flex-col gap-6">
-          {/* Sub-toolbar: Clean unboxed metadata + Side filter + New Card */}
-          <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-zinc-800/80">
-            <div>
-              <h1 className="text-lg sm:text-xl font-bold text-zinc-100">
-                Employee ID Card Preview &amp; Print Exporter
-              </h1>
-              <p className="text-xs text-zinc-400 mt-0.5 font-mono-tabular">
-                CR80 Standard · 2.125&Prime; × 3.375&Prime; (54mm × 85.6mm) · 4× HD Export (1280 × 2032 px)
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5">
-              {/* Segmented Side Filter */}
-              <div className="flex items-center gap-1 p-1 rounded-lg bg-[#111114] border border-zinc-800">
-                <button
-                  type="button"
-                  onClick={() => setSideFilter('both')}
-                  className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                    sideFilter === 'both'
-                      ? 'bg-zinc-800 text-[#fde68a]'
-                      : 'text-zinc-400 hover:text-zinc-200'
-                  }`}
-                >
-                  সামন + পিছন
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSideFilter('front')}
-                  className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                    sideFilter === 'front'
-                      ? 'bg-zinc-800 text-[#fde68a]'
-                      : 'text-zinc-400 hover:text-zinc-200'
-                  }`}
-                >
-                  শুধু সামন
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSideFilter('back')}
-                  className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                    sideFilter === 'back'
-                      ? 'bg-zinc-800 text-[#fde68a]'
-                      : 'text-zinc-400 hover:text-zinc-200'
-                  }`}
-                >
-                  শুধু পিছন
-                </button>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleCreateNewStaff}
-                className="px-3.5 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-zinc-200 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-              >
-                <Plus className="w-3.5 h-3.5 text-[#f5c953]" />
-                নতুন কর্মী
-              </button>
-            </div>
+        <main className="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-5 py-4 flex flex-col xl:grid xl:grid-cols-[330px_minmax(0,1fr)_350px] gap-4 items-start">
+          {/* LEFT WORKSPACE COLUMN (Desktop) / IDENTITY FOLDER (Mobile when selected) */}
+          <div
+            ref={detailsSectionRef}
+            className={`w-full order-3 xl:order-1 ${
+              activeFolder === 'identity' ? 'block' : 'hidden xl:block'
+            }`}
+          >
+            <EmployeeDetailsPanel
+              profile={profile}
+              focusedField={focusedField}
+              onUpdateField={updateField}
+            />
           </div>
 
-          {/* Main 2-Column Studio Grid */}
-          <div className="flex flex-col lg:flex-row items-start gap-7">
-            {/* Left/Center: Live Card Canvas + Export Actions */}
-            <div className="flex-1 w-full flex flex-col items-center gap-7">
-              <div className="w-full bg-[#111114] border border-zinc-800 rounded-2xl p-5 sm:p-8 flex flex-col items-center gap-6">
-                {/* Preview Cards Row */}
-                <div className="flex flex-wrap items-start justify-center gap-8 xl:gap-10 w-full">
-                  {(sideFilter === 'both' || sideFilter === 'front') && (
-                    <div className="flex flex-col items-center gap-3">
-                      <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                        Front Side · সামন সাইড
-                      </span>
+          {/* CENTER STUDIO STAGE: DUAL CARDS ON TOP + FOLDER SWITCHER (Mobile) + EXPORT DOCK */}
+          <div className="w-full min-w-0 order-1 xl:order-2 flex flex-col gap-4">
+            {/* Textured Studio Cutting-Mat Card Stage */}
+            <section
+              className={`studio-canvas-texture border border-zinc-800 rounded-2xl p-3 sm:p-4 flex flex-col items-center gap-3 ${
+                pinCardsTop ? 'sticky top-14 z-30 shadow-2xl shadow-black/95' : ''
+              }`}
+            >
+              {/* Compact Top Stage Controls */}
+              <div className="w-full flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-zinc-800/80">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-[#f5c953]">লাইভ কার্ড প্রিভিউ</span>
+                  <span className="hidden md:inline text-[11px] text-zinc-400 font-mono-tabular">
+                    · CR80 2.125&Prime; × 3.375&Prime;
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex items-center gap-0.5 p-0.5 rounded-lg bg-zinc-950 border border-zinc-800">
+                    <button
+                      type="button"
+                      onClick={() => setSideFilter('both')}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                        sideFilter === 'both'
+                          ? 'bg-zinc-800 text-[#fde68a]'
+                          : 'text-zinc-400 hover:text-zinc-200'
+                      }`}
+                    >
+                      দুটোই
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSideFilter('front')}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                        sideFilter === 'front'
+                          ? 'bg-zinc-800 text-[#fde68a]'
+                          : 'text-zinc-400 hover:text-zinc-200'
+                      }`}
+                    >
+                      সামন
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSideFilter('back')}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                        sideFilter === 'back'
+                          ? 'bg-zinc-800 text-[#fde68a]'
+                          : 'text-zinc-400 hover:text-zinc-200'
+                      }`}
+                    >
+                      পিছন
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setFitCardsToScreen((v) => !v)}
+                    className="px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 text-[11px] font-medium text-zinc-300 flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                  >
+                    {fitCardsToScreen ? (
+                      <>
+                        <Maximize2 className="w-3 h-3 text-[#f5c953]" />
+                        বড়
+                      </>
+                    ) : (
+                      <>
+                        <Minimize2 className="w-3 h-3 text-[#f5c953]" />
+                        ফিট
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setPinCardsTop((v) => !v)}
+                    className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors ${
+                      pinCardsTop
+                        ? 'bg-[#f5c953]/20 border-[#f5c953]/60 text-[#fde68a]'
+                        : 'bg-zinc-950 hover:bg-zinc-900 border-zinc-800 text-zinc-300'
+                    }`}
+                  >
+                    {pinCardsTop ? <PinOff className="w-3 h-3" /> : <Pin className="w-3 h-3" />}
+                    {pinCardsTop ? 'আনপিন' : 'পিন'}
+                  </button>
+                </div>
+              </div>
+
+              {/* Dual-Card Stage Container */}
+              <div
+                ref={stageContainerRef}
+                className="w-full overflow-x-auto flex justify-center py-1"
+              >
+                <div
+                  style={{
+                    width: `${scaledW}px`,
+                    height: `${scaledH}px`,
+                    position: 'relative',
+                    flexShrink: 0,
+                  }}
+                >
+                  <div
+                    style={{
+                      width: `${rawWidth}px`,
+                      height: '508px',
+                      transform: `scale(${computedScale})`,
+                      transformOrigin: 'top left',
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      justifyContent: 'center',
+                      gap: '24px',
+                    }}
+                  >
+                    {(sideFilter === 'both' || sideFilter === 'front') && (
                       <FrontIdCard
                         profile={profile}
                         guides={guides}
@@ -584,17 +701,12 @@ export default function App() {
                         cardRef={frontCardRef}
                         croppedPhotoUrl={croppedPhotoUrl}
                         onTriggerPhotoUpload={() => photoInputRef.current?.click()}
+                        onPanPhoto={handleNudgePhoto}
                         onSelectField={handleSelectCardField}
                         onUpdateField={updateField}
                       />
-                    </div>
-                  )}
-
-                  {(sideFilter === 'both' || sideFilter === 'back') && (
-                    <div className="flex flex-col items-center gap-3">
-                      <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                        Back Side · পিছন সাইড
-                      </span>
+                    )}
+                    {(sideFilter === 'both' || sideFilter === 'back') && (
                       <BackIdCard
                         profile={profile}
                         guides={guides}
@@ -605,219 +717,294 @@ export default function App() {
                         onSelectField={handleSelectCardField}
                         onUpdateField={updateField}
                       />
-                    </div>
-                  )}
-                </div>
-
-                {/* Quick Guide Toggle Strip */}
-                <div className="flex flex-wrap items-center justify-center gap-5 pt-4 border-t border-zinc-800/80 w-full text-xs text-zinc-400">
-                  <label className="flex items-center gap-2 cursor-pointer hover:text-zinc-200">
-                    <input
-                      type="checkbox"
-                      checked={guides.showLanyardPunch}
-                      onChange={(e) =>
-                        setGuides((g) => ({ ...g, showLanyardPunch: e.target.checked }))
-                      }
-                      className="accent-[#f5c953] cursor-pointer"
-                    />
-                    Lanyard Slot Preview
-                  </label>
-                  <label className="flex items-center gap-2 cursor-pointer hover:text-zinc-200">
-                    <input
-                      type="checkbox"
-                      checked={guides.showSafeMargin}
-                      onChange={(e) =>
-                        setGuides((g) => ({ ...g, showSafeMargin: e.target.checked }))
-                      }
-                      className="accent-[#f5c953] cursor-pointer"
-                    />
-                    Safe Margin Guide
-                  </label>
-                  <label className="flex items-center gap-2 cursor-pointer hover:text-zinc-200">
-                    <input
-                      type="checkbox"
-                      checked={guides.showEditHints}
-                      onChange={(e) =>
-                        setGuides((g) => ({ ...g, showEditHints: e.target.checked }))
-                      }
-                      className="accent-[#f5c953] cursor-pointer"
-                    />
-                    Editable Field Underline
-                  </label>
-                </div>
-              </div>
-
-              {/* Print & High-Res Export Panel */}
-              <div className="w-full bg-[#111114] border border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 className="text-sm font-semibold text-zinc-100">
-                      প্রিন্ট-রেডি ডাউনলোড (CR80 PDF, A4 Print Sheet ও HD PNG)
-                    </h2>
-                    <p className="text-xs text-zinc-400">
-                      প্রিন্টের সময় গাইডলাইনগুলো অটোমেটিক লুকিয়ে যাবে এবং ফুল কোয়ালিটিতে এক্সপোর্ট হবে।
-                    </p>
+                    )}
                   </div>
                 </div>
+              </div>
 
-                {/* CR80 & A4 PDF Actions */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5">
+              {/* Instant Photo Quick-Move Strip */}
+              {profile.photoDataUrl && (
+                <div className="w-full pt-2.5 border-t border-zinc-800/80 flex flex-wrap items-center justify-center gap-2 text-xs">
+                  <span className="text-zinc-400">ছবি সরান:</span>
                   <button
                     type="button"
-                    disabled={isExporting}
-                    onClick={() =>
-                      runExport('শুধু সামন সাইড PDF', () =>
-                        ensureBothSidesVisibleForExport(async () => {
-                          if (!frontCardRef.current) throw new Error('Missing front card');
-                          await exportSingleCR80PDF(
-                            frontCardRef.current,
-                            `DreamGraphy_${safeSlug}_Front_CR80.pdf`
-                          );
-                        })
-                      )
-                    }
-                    className="py-2.5 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-[#f5c953]/50 text-[#fde68a] text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    onClick={() => handleNudgePhoto(0, -6)}
+                    className="px-2 py-1 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 flex items-center gap-1 cursor-pointer"
                   >
-                    <FileText className="w-3.5 h-3.5" />
-                    সামন সাইড PDF
+                    <ArrowUp className="w-3.5 h-3.5" /> উপরে
                   </button>
-
                   <button
                     type="button"
-                    disabled={isExporting}
-                    onClick={() =>
-                      runExport('শুধু পিছন সাইড PDF', () =>
-                        ensureBothSidesVisibleForExport(async () => {
-                          if (!backCardRef.current) throw new Error('Missing back card');
-                          await exportSingleCR80PDF(
-                            backCardRef.current,
-                            `DreamGraphy_${safeSlug}_Back_CR80.pdf`
-                          );
-                        })
-                      )
-                    }
-                    className="py-2.5 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-[#f5c953]/50 text-[#fde68a] text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    onClick={() => handleNudgePhoto(0, 6)}
+                    className="px-2 py-1 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 flex items-center gap-1 cursor-pointer"
                   >
-                    <FileText className="w-3.5 h-3.5" />
-                    পিছন সাইড PDF
+                    <ArrowDown className="w-3.5 h-3.5" /> নিচে
                   </button>
-
                   <button
                     type="button"
-                    disabled={isExporting}
-                    onClick={() =>
-                      runExport('দুটো একসাথে PDF (Front + Back)', () =>
-                        ensureBothSidesVisibleForExport(async () => {
-                          if (!frontCardRef.current || !backCardRef.current) {
-                            throw new Error('Missing cards');
-                          }
-                          await exportCombinedCR80PDF(
-                            frontCardRef.current,
-                            backCardRef.current,
-                            `DreamGraphy_${safeSlug}_Front_Back_CR80.pdf`
-                          );
-                        })
-                      )
-                    }
-                    className="py-2.5 px-3 rounded-xl bg-[#f5c953] hover:bg-[#fbd56d] text-zinc-950 text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    onClick={() => handleNudgePhoto(-6, 0)}
+                    className="px-2 py-1 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 flex items-center gap-1 cursor-pointer"
                   >
-                    <Layers className="w-3.5 h-3.5" />
-                    দুটো একসাথে CR80 PDF
+                    <ArrowLeft className="w-3.5 h-3.5" /> বামে
                   </button>
-
                   <button
                     type="button"
-                    disabled={isExporting}
-                    onClick={handleExportA4Sheet}
-                    className="py-2.5 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-100 text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    onClick={() => handleNudgePhoto(6, 0)}
+                    className="px-2 py-1 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 flex items-center gap-1 cursor-pointer"
                   >
-                    <Printer className="w-3.5 h-3.5 text-[#f5c953]" />
-                    A4 প্রিন্ট শিট (Crop Marks)
+                    <ArrowRight className="w-3.5 h-3.5" /> ডানে
                   </button>
                 </div>
+              )}
+            </section>
 
-                {/* High-Res PNG Actions */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-zinc-800/80">
+            {/* FOLDER SWITCHER BAR (Shown below cards on < xl screens so each section opens like an isolated folder) */}
+            <div className="xl:hidden grid grid-cols-4 gap-1.5 p-1.5 rounded-2xl bg-[#111114] border border-zinc-800">
+              <button
+                type="button"
+                onClick={() => setActiveFolder('identity')}
+                className={`py-2.5 px-2 rounded-xl text-[11px] font-bold flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
+                  activeFolder === 'identity'
+                    ? 'panel-texture-identity border border-[#f5c953]/60 text-[#fde68a]'
+                    : 'text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                <FolderOpen className="w-3.5 h-3.5" />
+                তথ্য
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveFolder('photo')}
+                className={`py-2.5 px-2 rounded-xl text-[11px] font-bold flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
+                  activeFolder === 'photo'
+                    ? 'panel-texture-media border border-[#f5c953]/60 text-[#fde68a]'
+                    : 'text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                <FolderOpen className="w-3.5 h-3.5" />
+                ছবি ও মুভ
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveFolder('qr')}
+                className={`py-2.5 px-2 rounded-xl text-[11px] font-bold flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
+                  activeFolder === 'qr'
+                    ? 'panel-texture-back border border-[#f5c953]/60 text-[#fde68a]'
+                    : 'text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                <FolderOpen className="w-3.5 h-3.5" />
+                QR ও পিছন
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveFolder('export')}
+                className={`py-2.5 px-2 rounded-xl text-[11px] font-bold flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
+                  activeFolder === 'export'
+                    ? 'panel-texture-export border border-[#f5c953]/60 text-[#fde68a]'
+                    : 'text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                <Download className="w-3.5 h-3.5" />
+                ডাউনলোড
+              </button>
+            </div>
+
+            {/* EXPORT & ROSTER FOLDER DOCK (Visible below cards on Desktop AND in Export Folder on Mobile) */}
+            <section
+              className={`panel-texture-export border border-amber-500/25 rounded-2xl p-4 space-y-4 ${
+                activeFolder === 'export' ? 'block' : 'hidden xl:block'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-zinc-800/80 pb-3">
+                <div>
+                  <h2 className="text-sm font-bold text-[#f5c953]">
+                    এক্সপোর্ট ও সেভ ফোল্ডার (750 DPI)
+                  </h2>
+                  <p className="text-[11px] text-zinc-400">
+                    দুটো একসাথে PDF, A4 প্রিন্ট শিট বা ৭৫০ DPI PNG ডাউনলোড করুন।
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
-                    disabled={isExporting}
-                    onClick={() =>
-                      runExport('সামন সাইড HD PNG', () =>
-                        ensureBothSidesVisibleForExport(async () => {
-                          if (!frontCardRef.current) throw new Error('Missing front card');
-                          await exportSinglePNG(
-                            frontCardRef.current,
-                            `DreamGraphy_${safeSlug}_Front_HD.png`
-                          );
-                        })
-                      )
-                    }
-                    className="py-2.5 px-3 rounded-xl bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 text-zinc-200 text-xs font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    onClick={handleSaveToRoster}
+                    className="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-[#f5c953]/50 text-[#fde68a] text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                   >
-                    <FileImage className="w-3.5 h-3.5 text-[#f5c953]" />
-                    সামন সাইড PNG (4× HD)
+                    <Save className="w-3.5 h-3.5" />
+                    টিমে সেভ
                   </button>
-
                   <button
                     type="button"
-                    disabled={isExporting}
-                    onClick={() =>
-                      runExport('পিছন সাইড HD PNG', () =>
-                        ensureBothSidesVisibleForExport(async () => {
-                          if (!backCardRef.current) throw new Error('Missing back card');
-                          await exportSinglePNG(
-                            backCardRef.current,
-                            `DreamGraphy_${safeSlug}_Back_HD.png`
-                          );
-                        })
-                      )
-                    }
-                    className="py-2.5 px-3 rounded-xl bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 text-zinc-200 text-xs font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    onClick={handleCreateNewStaff}
+                    className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                   >
-                    <FileImage className="w-3.5 h-3.5 text-[#f5c953]" />
-                    পিছন সাইড PNG (4× HD)
+                    <Plus className="w-3.5 h-3.5 text-[#f5c953]" />
+                    নতুন কর্মী
                   </button>
-
                   <button
                     type="button"
-                    disabled={isExporting}
-                    onClick={() =>
-                      runExport('দুটো একসাথে HD PNG', () =>
-                        ensureBothSidesVisibleForExport(async () => {
-                          if (!frontCardRef.current || !backCardRef.current) {
-                            throw new Error('Missing cards');
-                          }
-                          await exportCombinedPNG(
-                            frontCardRef.current,
-                            backCardRef.current,
-                            `DreamGraphy_${safeSlug}_Combined_HD.png`
-                          );
-                        })
-                      )
-                    }
-                    className="py-2.5 px-3 rounded-xl bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 text-zinc-200 text-xs font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    onClick={handleResetDemo}
+                    className="px-2.5 py-1.5 rounded-xl bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 text-zinc-300 text-xs font-medium flex items-center gap-1 cursor-pointer whitespace-nowrap"
                   >
-                    <Download className="w-3.5 h-3.5 text-[#f5c953]" />
-                    দুটো একসাথে PNG (Side-by-Side)
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    রিসেট
                   </button>
                 </div>
               </div>
+
+              {/* PDF Downloads */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  disabled={isExporting}
+                  onClick={() =>
+                    runExport('দুটো একসাথে PDF (Front + Back)', () =>
+                      exportCombinedCR80PDF(
+                        profile,
+                        renderAssets,
+                        `DreamGraphy_${safeSlug || 'Card'}_Front_Back_CR80.pdf`
+                      )
+                    )
+                  }
+                  className="py-2.5 px-3 rounded-xl bg-[#f5c953] hover:bg-[#fbd56d] text-zinc-950 text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  দুটো একসাথে CR80 PDF
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isExporting}
+                  onClick={handleExportA4Sheet}
+                  className="py-2.5 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-100 text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5 text-[#f5c953]" />
+                  A4 প্রিন্ট শিট (Crop Marks)
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isExporting}
+                  onClick={() =>
+                    runExport('শুধু সামন সাইড PDF', () =>
+                      exportSingleCR80PDF(
+                        'front',
+                        profile,
+                        renderAssets,
+                        `DreamGraphy_${safeSlug || 'Card'}_Front_CR80.pdf`
+                      )
+                    )
+                  }
+                  className="py-2.5 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-[#f5c953]/40 text-[#fde68a] text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  সামন সাইড PDF
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isExporting}
+                  onClick={() =>
+                    runExport('শুধু পিছন সাইড PDF', () =>
+                      exportSingleCR80PDF(
+                        'back',
+                        profile,
+                        renderAssets,
+                        `DreamGraphy_${safeSlug || 'Card'}_Back_CR80.pdf`
+                      )
+                    )
+                  }
+                  className="py-2.5 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-[#f5c953]/40 text-[#fde68a] text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  পিছন সাইড PDF
+                </button>
+              </div>
+
+              {/* 750 DPI PNG Downloads */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-zinc-800/80">
+                <button
+                  type="button"
+                  disabled={isExporting}
+                  onClick={() =>
+                    runExport('সামন সাইড HD PNG', () =>
+                      exportSinglePNG(
+                        'front',
+                        profile,
+                        renderAssets,
+                        `DreamGraphy_${safeSlug || 'Card'}_Front_HD.png`
+                      )
+                    )
+                  }
+                  className="py-2 px-3 rounded-xl bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 text-zinc-200 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <FileImage className="w-3.5 h-3.5 text-[#f5c953]" />
+                  সামন PNG
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isExporting}
+                  onClick={() =>
+                    runExport('পিছন সাইড HD PNG', () =>
+                      exportSinglePNG(
+                        'back',
+                        profile,
+                        renderAssets,
+                        `DreamGraphy_${safeSlug || 'Card'}_Back_HD.png`
+                      )
+                    )
+                  }
+                  className="py-2 px-3 rounded-xl bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 text-zinc-200 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <FileImage className="w-3.5 h-3.5 text-[#f5c953]" />
+                  পিছন PNG
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isExporting}
+                  onClick={() =>
+                    runExport('দুটো একসাথে HD PNG', () =>
+                      exportCombinedPNG(
+                        profile,
+                        renderAssets,
+                        `DreamGraphy_${safeSlug || 'Card'}_Combined_HD.png`
+                      )
+                    )
+                  }
+                  className="py-2 px-3 rounded-xl bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 text-zinc-200 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5 text-[#f5c953]" />
+                  দুটো PNG
+                </button>
+              </div>
+            </section>
+          </div>
+
+          {/* RIGHT WORKSPACE COLUMN (Desktop) / PHOTO & QR FOLDERS (Mobile when selected) */}
+          <div className="w-full order-2 xl:order-3 space-y-4" ref={qrSectionRef}>
+            <div className={activeFolder === 'photo' ? 'block' : 'hidden xl:block'}>
+              <PhotoControlPanel
+                profile={profile}
+                onUpdateField={updateField}
+                onTriggerPhotoUpload={() => photoInputRef.current?.click()}
+                onNudgePhoto={handleNudgePhoto}
+              />
             </div>
 
-            {/* Right Sidebar: Structured Inspector */}
-            <CardInspector
-              profile={profile}
-              guides={guides}
-              activeTab={inspectorTab}
-              focusedField={focusedField}
-              onTabChange={setInspectorTab}
-              onUpdateField={updateField}
-              onUpdateGuides={(next) => setGuides((prev) => ({ ...prev, ...next }))}
-              onTriggerPhotoUpload={() => photoInputRef.current?.click()}
-              onTriggerQrUpload={() => qrInputRef.current?.click()}
-              onSaveToRoster={handleSaveToRoster}
-              onResetDemo={handleResetDemo}
-            />
+            <div className={activeFolder === 'qr' ? 'block' : 'hidden xl:block'}>
+              <QrAndBackPanel
+                profile={profile}
+                guides={guides}
+                focusedField={focusedField}
+                onUpdateField={updateField}
+                onUpdateGuides={(next) => setGuides((prev) => ({ ...prev, ...next }))}
+                onTriggerQrUpload={() => qrInputRef.current?.click()}
+              />
+            </div>
           </div>
         </main>
       )}
@@ -937,7 +1124,7 @@ export default function App() {
             <div className="bg-[#111114] border border-zinc-800 rounded-2xl p-5 space-y-2.5">
               <h2 className="text-sm font-bold text-[#f5c953]">02. ফিতার পাঞ্চ / ছিদ্র (Lanyard Punch)</h2>
               <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
-                কার্ডে ফিতা লাগানোর জন্য উপরে মাঝখানে ছিদ্র করলে <strong className="text-zinc-100">Lanyard Slot Preview</strong> চালু করে দেখে নিন যেন DreamGraphy লেখার উপর ছিদ্র না পড়ে। প্রয়োজনে পিভিসি পাঞ্চের বদলে <strong className="text-zinc-100">Plastic Card Holder (Sleeve)</strong> ব্যবহার করলে কার্ডের ডিজাইন অক্ষত থাকবে।
+                কার্ডে ফিতা লাগানোর জন্য উপরে মাঝখানে ছিদ্র করলে <strong className="text-zinc-100">Lanyard Slot গাইড</strong> চালু করে দেখে নিন যেন DreamGraphy লেখার উপর ছিদ্র না পড়ে। প্রয়োজনে পিভিসি পাঞ্চের বদলে <strong className="text-zinc-100">Plastic Card Holder (Sleeve)</strong> ব্যবহার করলে কার্ডের ডিজাইন অক্ষত থাকবে।
               </p>
             </div>
 
@@ -951,7 +1138,7 @@ export default function App() {
             <div className="bg-[#111114] border border-zinc-800 rounded-2xl p-5 space-y-2.5">
               <h2 className="text-sm font-bold text-[#f5c953]">04. A4 প্রিন্ট শিট ও কাটিং মার্ক</h2>
               <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
-                দোকান থেকে পিভিসি/ড্রাগন শিট বা লেমিনেটেড কার্ড প্রিন্ট করলে <strong className="text-zinc-100">Print A4 Sheet</strong> বাটনে ক্লিক করে PDF নামান। এতে Front ও Back পাশাপাশি ক্রপ-মার্কসহ (Cut Marks) থাকবে, ফলে কাটার সময় কোনো মাপ এদিক-সেদিক হবে না।
+                দোকান থেকে পিভিসি/ড্রাগন শিট বা লেমিনেটেড কার্ড প্রিন্ট করলে <strong className="text-zinc-100">A4 প্রিন্ট শিট</strong> বাটনে ক্লিক করে PDF নামান। এতে Front ও Back পাশাপাশি ক্রপ-মার্কসহ (Cut Marks) থাকবে, ফলে কাটার সময় কোনো মাপ এদিক-সেদিক হবে না।
               </p>
             </div>
           </div>

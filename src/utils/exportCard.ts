@@ -1,83 +1,65 @@
-import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
+import { CardProfile } from '../types/card';
+import {
+  RenderAssets,
+  renderBackCardToCanvas,
+  renderFrontCardToCanvas,
+} from './hdCardRenderer';
 
 // CR80 vertical card print dimensions in inches (2.125" x 3.375")
 export const CR80_WIDTH_IN = 2.125;
 export const CR80_HEIGHT_IN = 3.375;
 
-// High-resolution export scale (4x on 320x508 -> 1280x2032 px)
-const EXPORT_SCALE = 4;
-
-/**
- * Captures a card DOM element as a high-resolution HTMLCanvasElement,
- * temporarily hiding editor-only guides and editable dashed hints.
- */
-export async function captureCardCanvas(
-  cardEl: HTMLElement,
-  options: { flatCorners?: boolean } = {}
-): Promise<HTMLCanvasElement> {
-  if (document.fonts && document.fonts.ready) {
-    await document.fonts.ready;
-  }
-
-  const guides = Array.from(cardEl.querySelectorAll<HTMLElement>('.editor-only-guide'));
-  const previousDisplays = guides.map((el) => el.style.display);
-  guides.forEach((el) => {
-    el.style.display = 'none';
-  });
-
-  const hintEls = Array.from(cardEl.querySelectorAll<HTMLElement>('.editable-hint'));
-  hintEls.forEach((el) => el.classList.remove('editable-hint'));
-
-  const hadFlat = cardEl.classList.contains('export-flat');
-  if (options.flatCorners && !hadFlat) {
-    cardEl.classList.add('export-flat');
-  }
-
-  try {
-    return await html2canvas(cardEl, {
-      scale: EXPORT_SCALE,
-      useCORS: true,
-      allowTaint: true,
-      backgroundColor: '#050506',
-      logging: false,
-      onclone: (clonedDoc) => {
-        clonedDoc.documentElement.style.backgroundColor = '#050506';
-        clonedDoc.body.style.backgroundColor = '#050506';
-        clonedDoc.body.style.color = '#f8fafc';
-      },
-    });
-  } finally {
-    guides.forEach((el, idx) => {
-      el.style.display = previousDisplays[idx] || '';
-    });
-    hintEls.forEach((el) => el.classList.add('editable-hint'));
-    if (options.flatCorners && !hadFlat) {
-      cardEl.classList.remove('export-flat');
-    }
-  }
+export interface ExportResult {
+  blobUrl: string;
+  filename: string;
 }
 
-function triggerDownload(dataUrl: string, filename: string): void {
+function triggerBlobDownload(blob: Blob, filename: string): ExportResult {
+  const blobUrl = URL.createObjectURL(blob);
   const link = document.createElement('a');
-  link.href = dataUrl;
+  link.href = blobUrl;
   link.download = filename;
+  link.rel = 'noopener noreferrer';
+  link.style.display = 'none';
   document.body.appendChild(link);
   link.click();
-  document.body.removeChild(link);
+  setTimeout(() => {
+    if (link.parentNode) {
+      link.parentNode.removeChild(link);
+    }
+  }, 150);
+  return { blobUrl, filename };
+}
+
+function canvasToPngBlob(canvas: HTMLCanvasElement): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error('Failed to encode PNG blob'));
+      },
+      'image/png',
+      1.0
+    );
+  });
 }
 
 /**
- * Exports a single card side (Front or Back) as a CR80 print-ready PDF.
+ * Exports a single card side (Front or Back) as an uncompressed 750-DPI CR80 PDF.
  */
 export async function exportSingleCR80PDF(
-  cardEl: HTMLElement,
-  filename: string,
-  flatCorners = false
-): Promise<void> {
-  const canvas = await captureCardCanvas(cardEl, { flatCorners });
-  const imgData = canvas.toDataURL('image/png', 1.0);
+  side: 'front' | 'back',
+  profile: CardProfile,
+  assets: RenderAssets,
+  filename: string
+): Promise<ExportResult> {
+  const canvas =
+    side === 'front'
+      ? await renderFrontCardToCanvas(profile, assets)
+      : await renderBackCardToCanvas(profile, assets);
 
+  const imgData = canvas.toDataURL('image/png', 1.0);
   const pdf = new jsPDF({
     orientation: 'portrait',
     unit: 'in',
@@ -85,22 +67,22 @@ export async function exportSingleCR80PDF(
     compress: false,
   });
 
-  pdf.addImage(imgData, 'PNG', 0, 0, CR80_WIDTH_IN, CR80_HEIGHT_IN, undefined, 'FAST');
-  pdf.save(filename);
+  pdf.addImage(imgData, 'PNG', 0, 0, CR80_WIDTH_IN, CR80_HEIGHT_IN, undefined, 'NONE');
+  const blob = pdf.output('blob');
+  return triggerBlobDownload(blob, filename);
 }
 
 /**
- * Exports Front (Page 1) and Back (Page 2) as a 2-page CR80 PDF.
+ * Exports Front (Page 1) and Back (Page 2) together in one ultra-HD 2-page CR80 PDF.
  */
 export async function exportCombinedCR80PDF(
-  frontEl: HTMLElement,
-  backEl: HTMLElement,
-  filename: string,
-  flatCorners = false
-): Promise<void> {
+  profile: CardProfile,
+  assets: RenderAssets,
+  filename: string
+): Promise<ExportResult> {
   const [frontCanvas, backCanvas] = await Promise.all([
-    captureCardCanvas(frontEl, { flatCorners }),
-    captureCardCanvas(backEl, { flatCorners }),
+    renderFrontCardToCanvas(profile, assets),
+    renderBackCardToCanvas(profile, assets),
   ]);
 
   const pdf = new jsPDF({
@@ -118,7 +100,7 @@ export async function exportCombinedCR80PDF(
     CR80_WIDTH_IN,
     CR80_HEIGHT_IN,
     undefined,
-    'FAST'
+    'NONE'
   );
   pdf.addPage([CR80_WIDTH_IN, CR80_HEIGHT_IN], 'portrait');
   pdf.addImage(
@@ -129,10 +111,11 @@ export async function exportCombinedCR80PDF(
     CR80_WIDTH_IN,
     CR80_HEIGHT_IN,
     undefined,
-    'FAST'
+    'NONE'
   );
 
-  pdf.save(filename);
+  const blob = pdf.output('blob');
+  return triggerBlobDownload(blob, filename);
 }
 
 /**
@@ -140,14 +123,14 @@ export async function exportCombinedCR80PDF(
  * at exact CR80 physical dimensions (2.125" x 3.375") with precision crop marks.
  */
 export async function exportA4PrintSheetPDF(
-  frontEl: HTMLElement,
-  backEl: HTMLElement,
+  profile: CardProfile,
+  assets: RenderAssets,
   filename: string,
   employeeLabel: string
-): Promise<void> {
+): Promise<ExportResult> {
   const [frontCanvas, backCanvas] = await Promise.all([
-    captureCardCanvas(frontEl, { flatCorners: true }),
-    captureCardCanvas(backEl, { flatCorners: true }),
+    renderFrontCardToCanvas(profile, assets),
+    renderBackCardToCanvas(profile, assets),
   ]);
 
   const pdf = new jsPDF({
@@ -163,7 +146,6 @@ export async function exportA4PrintSheetPDF(
   const startX = (pageWidth - totalRowWidth) / 2;
   const startY = 1.4;
 
-  // Sheet header for print shop clarity
   pdf.setFont('helvetica', 'bold');
   pdf.setFontSize(12);
   pdf.setTextColor(24, 24, 27);
@@ -184,16 +166,15 @@ export async function exportA4PrintSheetPDF(
     pdf.setDrawColor(63, 63, 70);
     pdf.setLineWidth(0.008);
 
-    // Top-left
     pdf.line(x - offset - markLen, y, x - offset, y);
     pdf.line(x, y - offset - markLen, x, y - offset);
-    // Top-right
+
     pdf.line(x + w + offset, y, x + w + offset + markLen, y);
     pdf.line(x + w, y - offset - markLen, x + w, y - offset);
-    // Bottom-left
+
     pdf.line(x - offset - markLen, y + h, x - offset, y + h);
     pdf.line(x, y + h + offset, x, y + h + offset + markLen);
-    // Bottom-right
+
     pdf.line(x + w + offset, y + h, x + w + offset + markLen, y + h);
     pdf.line(x + w, y + h + offset, x + w, y + h + offset + markLen);
 
@@ -203,7 +184,6 @@ export async function exportA4PrintSheetPDF(
     pdf.text(label, x + w / 2, y + h + 0.34, { align: 'center' });
   };
 
-  // Front Card
   pdf.addImage(
     frontCanvas.toDataURL('image/png', 1.0),
     'PNG',
@@ -212,11 +192,10 @@ export async function exportA4PrintSheetPDF(
     CR80_WIDTH_IN,
     CR80_HEIGHT_IN,
     undefined,
-    'FAST'
+    'NONE'
   );
   drawCropMarks(startX, startY, CR80_WIDTH_IN, CR80_HEIGHT_IN, 'FRONT SIDE');
 
-  // Back Card
   const backX = startX + CR80_WIDTH_IN + gapX;
   pdf.addImage(
     backCanvas.toDataURL('image/png', 1.0),
@@ -226,42 +205,51 @@ export async function exportA4PrintSheetPDF(
     CR80_WIDTH_IN,
     CR80_HEIGHT_IN,
     undefined,
-    'FAST'
+    'NONE'
   );
   drawCropMarks(backX, startY, CR80_WIDTH_IN, CR80_HEIGHT_IN, 'BACK SIDE');
 
-  // Folding / Alignment Center Line
   pdf.setDrawColor(161, 161, 170);
   pdf.setLineWidth(0.006);
   const centerX = startX + CR80_WIDTH_IN + gapX / 2;
   pdf.line(centerX, startY - 0.15, centerX, startY + CR80_HEIGHT_IN + 0.15);
 
-  pdf.save(filename);
+  const blob = pdf.output('blob');
+  return triggerBlobDownload(blob, filename);
 }
 
 /**
- * Exports a single card side as a high-resolution PNG (4x scale).
+ * Exports a single card side as an ultra-HD 1600x2540 PNG.
  */
-export async function exportSinglePNG(cardEl: HTMLElement, filename: string): Promise<void> {
-  const canvas = await captureCardCanvas(cardEl);
-  triggerDownload(canvas.toDataURL('image/png', 1.0), filename);
+export async function exportSinglePNG(
+  side: 'front' | 'back',
+  profile: CardProfile,
+  assets: RenderAssets,
+  filename: string
+): Promise<ExportResult> {
+  const canvas =
+    side === 'front'
+      ? await renderFrontCardToCanvas(profile, assets)
+      : await renderBackCardToCanvas(profile, assets);
+  const blob = await canvasToPngBlob(canvas);
+  return triggerBlobDownload(blob, filename);
 }
 
 /**
- * Exports Front & Back combined side-by-side into one high-resolution PNG.
+ * Exports Front & Back combined side-by-side into one ultra-HD PNG.
  */
 export async function exportCombinedPNG(
-  frontEl: HTMLElement,
-  backEl: HTMLElement,
+  profile: CardProfile,
+  assets: RenderAssets,
   filename: string
-): Promise<void> {
+): Promise<ExportResult> {
   const [frontCanvas, backCanvas] = await Promise.all([
-    captureCardCanvas(frontEl),
-    captureCardCanvas(backEl),
+    renderFrontCardToCanvas(profile, assets),
+    renderBackCardToCanvas(profile, assets),
   ]);
 
-  const padding = 96;
-  const gap = 80;
+  const padding = 120;
+  const gap = 96;
   const composite = document.createElement('canvas');
   composite.width = frontCanvas.width + backCanvas.width + padding * 2 + gap;
   composite.height = Math.max(frontCanvas.height, backCanvas.height) + padding * 2;
@@ -276,5 +264,6 @@ export async function exportCombinedPNG(
   ctx.drawImage(frontCanvas, padding, padding);
   ctx.drawImage(backCanvas, padding + frontCanvas.width + gap, padding);
 
-  triggerDownload(composite.toDataURL('image/png', 1.0), filename);
+  const blob = await canvasToPngBlob(composite);
+  return triggerBlobDownload(blob, filename);
 }

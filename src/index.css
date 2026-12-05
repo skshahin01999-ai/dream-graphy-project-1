@@ -546,6 +546,50 @@
   justify-content: center;
 }
 
+/* =========================================================================
+   Distinct Tactile Studio Textures for Separated Folders & Canvas
+   ========================================================================= */
+.studio-canvas-texture {
+  background-color: #08080a;
+  background-image: radial-gradient(rgba(245, 201, 83, 0.1) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.panel-texture-identity {
+  background-color: #111115;
+  background-image: repeating-linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.016) 0px,
+    rgba(255, 255, 255, 0.016) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+}
+
+.panel-texture-media {
+  background-color: #12110f;
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgba(245, 201, 83, 0.03) 0px,
+    rgba(245, 201, 83, 0.03) 1px,
+    transparent 1px,
+    transparent 9px
+  );
+}
+
+.panel-texture-back {
+  background-color: #101014;
+  background-image: radial-gradient(
+    circle at 100% 0%,
+    rgba(245, 201, 83, 0.075) 0%,
+    transparent 58%
+  );
+}
+
+.panel-texture-export {
+  background: linear-gradient(180deg, #16130d 0%, #0d0d10 100%);
+}
+
 /* Custom scrollbar for dark studio */
 ::-webkit-scrollbar {
   width: 6px;
@@ -561,3 +605,4 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #3f3f46;
 }
+

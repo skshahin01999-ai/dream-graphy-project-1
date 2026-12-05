@@ -13,6 +13,7 @@ interface CardProps {
 interface FrontCardProps extends CardProps {
   croppedPhotoUrl: string | null;
   onTriggerPhotoUpload: () => void;
+  onPanPhoto?: (dx: number, dy: number) => void;
 }
 
 interface BackCardProps extends CardProps {
@@ -236,12 +237,19 @@ export function FrontIdCard({
   cardRef,
   croppedPhotoUrl,
   onTriggerPhotoUpload,
+  onPanPhoto,
   onSelectField,
   onUpdateField,
 }: FrontCardProps) {
   const hintClass = guides.showEditHints ? 'editable-hint' : '';
   const displayPhoto = croppedPhotoUrl || profile.photoDataUrl;
   const uid = 'front';
+  const dragStateRef = React.useRef<{
+    active: boolean;
+    moved: boolean;
+    lastX: number;
+    lastY: number;
+  }>({ active: false, moved: false, lastX: 0, lastY: 0 });
 
   return (
     <div ref={cardRef} className="id-card" id="frontCard">
@@ -298,18 +306,55 @@ export function FrontIdCard({
           ) : (
             <RealisticCameraPeek uid={uid} className="camera-peek-front" />
           ))}
-        <button
-          type="button"
+        <div
+          role="button"
+          tabIndex={0}
           className="photo-frame"
-          onClick={onTriggerPhotoUpload}
-          title="ছবি বসাতে ক্লিক করুন"
+          style={{ touchAction: profile.photoDataUrl ? 'none' : 'auto', cursor: profile.photoDataUrl ? 'grab' : 'pointer' }}
+          onPointerDown={(e) => {
+            if (!profile.photoDataUrl || !onPanPhoto) return;
+            dragStateRef.current = {
+              active: true,
+              moved: false,
+              lastX: e.clientX,
+              lastY: e.clientY,
+            };
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }}
+          onPointerMove={(e) => {
+            if (!dragStateRef.current.active || !onPanPhoto) return;
+            const dx = e.clientX - dragStateRef.current.lastX;
+            const dy = e.clientY - dragStateRef.current.lastY;
+            if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+              dragStateRef.current.moved = true;
+              dragStateRef.current.lastX = e.clientX;
+              dragStateRef.current.lastY = e.clientY;
+              onPanPhoto(dx, dy);
+            }
+          }}
+          onPointerUp={() => {
+            const wasMoved = dragStateRef.current.moved;
+            dragStateRef.current.active = false;
+            dragStateRef.current.moved = false;
+            if (!wasMoved) {
+              onTriggerPhotoUpload();
+            }
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onTriggerPhotoUpload();
+            }
+          }}
+          title={profile.photoDataUrl ? 'টেনে ছবি সরান বা ক্লিক করে বদলান' : 'ছবি বসাতে ক্লিক করুন'}
         >
           <div className="photo-inner">
             {displayPhoto ? (
               <img
                 src={displayPhoto}
                 alt={profile.employeeName}
-                style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                draggable={false}
+                style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', pointerEvents: 'none' }}
               />
             ) : (
               <div className="photo-placeholder-text">
@@ -318,7 +363,7 @@ export function FrontIdCard({
               </div>
             )}
           </div>
-        </button>
+        </div>
       </div>
 
       {/* Employee Name + Pointed Chevron Gold Ribbon */}
